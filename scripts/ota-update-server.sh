@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # Update the Altruist STABLE firmware served by the OTA update server
-# (upd.sensors.robonomics.network) from the webflasher checkout.
+# (upd.sensors.robonomics.network) from an altruist-firmware release.
 #
-# Replicates the manual procedure from ~/upd.sh on the server:
-#   1. sync ~/htdocs/webflasher to origin/main
+#   1. download the stable artifacts of the release and check their md5
 #   2. create a dated snapshot dir inside each channel dir
-#   3. copy the stable artifacts from webflasher/firmware/Altruist
+#   3. copy the artifacts into it
 #   4. repoint the `latest` symlink
-#   5. verify the served checksums against webflasher
+#   5. verify the served checksums against the release
 #
 # Designed to run ON the OTA server (user robonomics-upd-sensors), executed as:
-#   ssh <user>@<host> 'bash -s' < scripts/ota-update-server.sh
+#   ssh <user>@<host> "RELEASE_REPO=<owner/repo> RELEASE_TAG=<tag> bash -s" < scripts/ota-update-server.sh
 #
 # Rollback: in the affected channel dir run `ln -sfn <previous_dir>/ latest`.
 
 set -euo pipefail
 
 HTDOCS="$HOME/htdocs"
-WEBFLASHER_DIR="$HTDOCS/webflasher"
-WEBFLASHER_FW="$WEBFLASHER_DIR/firmware/Altruist"
+RELEASE_REPO="${RELEASE_REPO:?RELEASE_REPO is required}"
+RELEASE_TAG="${RELEASE_TAG:?RELEASE_TAG is required}"
+RELEASE_DIR="$HTDOCS/altruist-releases/$RELEASE_TAG"
 UPD_ROOT="$HTDOCS/upd.sensors.robonomics.network"
 
 # Snapshot naming convention used on the server: <date>_09-00, Moscow time.
@@ -31,11 +31,23 @@ CHANNELS=(
 	"urban/esp32c6 latest32c6urb_en latest32c6urb_ru"
 )
 
-echo "==> Syncing webflasher checkout to origin/main"
-git -C "$WEBFLASHER_DIR" fetch origin main
-git -C "$WEBFLASHER_DIR" reset --hard origin/main
-webflasher_head="$(git -C "$WEBFLASHER_DIR" rev-parse --short HEAD)"
-echo "    webflasher HEAD: $webflasher_head"
+echo "==> Downloading $RELEASE_REPO release $RELEASE_TAG"
+mkdir -p "$RELEASE_DIR"
+base_url="https://github.com/$RELEASE_REPO/releases/download/$RELEASE_TAG"
+for entry in "${CHANNELS[@]}"; do
+	read -r dir artifacts <<< "$entry"
+	for artifact in $artifacts; do
+		for suffix in .bin .bin.md5 .version; do
+			curl -fsSL --retry 3 -o "$RELEASE_DIR/$artifact$suffix" "$base_url/$artifact$suffix"
+		done
+		expected="$(tr -d '[:space:]' < "$RELEASE_DIR/$artifact.bin.md5")"
+		actual="$(md5sum "$RELEASE_DIR/$artifact.bin" | cut -d' ' -f1)"
+		if [[ "$expected" != "$actual" ]]; then
+			echo "md5 mismatch in the release for $artifact.bin: expected $expected, got $actual" >&2
+			exit 1
+		fi
+	done
+done
 
 for entry in "${CHANNELS[@]}"; do
 	read -r dir artifacts <<< "$entry"
@@ -44,7 +56,7 @@ for entry in "${CHANNELS[@]}"; do
 	mkdir -p "$dest"
 	for artifact in $artifacts; do
 		# copies .bin, .bin.md5 and .version when present
-		cp -f "$WEBFLASHER_FW/$artifact".* "$dest/"
+		cp -f "$RELEASE_DIR/$artifact".* "$dest/"
 	done
 	ln -sfn "$STAMP/" "$UPD_ROOT/$dir/latest"
 done
@@ -59,14 +71,14 @@ for entry in "${CHANNELS[@]}"; do
 	done
 done
 
-echo "==> Verifying served files against webflasher checksums"
+echo "==> Verifying served files against the release checksums"
 failed=0
 for artifact in latest32c6ins_en latest32c6ins_ru \
 	latest32c3_en latest32c3_ru \
 	latest32c6urb_en latest32c6urb_ru; do
 	# firmware downloads <artifact>.bin and checks <artifact>.bin.md5
 	served="$UPD_ROOT/${artifact}.bin"
-	expected="$(tr -d '[:space:]' < "$WEBFLASHER_FW/$artifact.bin.md5")"
+	expected="$(tr -d '[:space:]' < "$RELEASE_DIR/$artifact.bin.md5")"
 	actual="$(md5sum "$served" | cut -d' ' -f1)"
 	if [[ "$expected" == "$actual" ]]; then
 		echo "    OK   $artifact.bin ($actual)"
@@ -80,7 +92,7 @@ for artifact in latest32c6ins_en latest32c6ins_ru \
 		failed=1
 	else
 		served_version="$(tr -d '[:space:]' < "$UPD_ROOT/${artifact}.version")"
-		expected_version="$(tr -d '[:space:]' < "$WEBFLASHER_FW/$artifact.version")"
+		expected_version="$(tr -d '[:space:]' < "$RELEASE_DIR/$artifact.version")"
 		if [[ "$served_version" == "$expected_version" ]]; then
 			echo "    OK   $artifact.version ($served_version)"
 		else
@@ -95,4 +107,4 @@ if [[ "$failed" -ne 0 ]]; then
 	exit 1
 fi
 
-echo "==> Done: OTA channels now serve $STAMP (webflasher $webflasher_head)"
+echo "==> Done: OTA channels now serve $STAMP (release $RELEASE_TAG)"

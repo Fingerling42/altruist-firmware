@@ -1,9 +1,13 @@
 name: 'Deploy Altruist firmware to OTA update server'
 description: >-
-  Sync the webflasher checkout on upd.sensors.robonomics.network to origin/main,
-  create today's dated snapshot dirs and repoint the `latest` symlinks so that
-  sensors download the stable firmware published to airalab/webflasher.
+  Download the stable firmware of an altruist-firmware release onto
+  upd.sensors.robonomics.network, create today's dated snapshot dirs and
+  repoint the `latest` symlinks so that sensors download it.
 inputs:
+  release-tag:
+    description: 'altruist-firmware release to serve; "latest" means the latest published release'
+    required: false
+    default: 'latest'
   ssh-host:
     description: 'OTA update server host'
     required: true
@@ -37,10 +41,20 @@ runs:
       env:
         OTA_SSH_HOST: ${{ inputs.ssh-host }}
         OTA_SSH_USER: ${{ inputs.ssh-user }}
+        RELEASE_TAG: ${{ inputs.release-tag }}
+        GH_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
+        if [[ "$RELEASE_TAG" == "latest" ]]; then
+          RELEASE_TAG="$(gh release view -R "$GITHUB_REPOSITORY" --json tagName -q .tagName)"
+        fi
+        if [[ ! "$RELEASE_TAG" =~ ^[A-Za-z0-9._-]+$ ]]; then
+          echo "Unexpected release tag: $RELEASE_TAG" >&2
+          exit 1
+        fi
+        echo "Serving release $RELEASE_TAG"
         ssh -i ~/.ssh/ota_deploy_key \
           -o IdentitiesOnly=yes \
           -o ServerAliveInterval=15 \
           -o ServerAliveCountMax=4 \
-          "$OTA_SSH_USER@$OTA_SSH_HOST" 'bash -s' < scripts/ota-update-server.sh
+          "$OTA_SSH_USER@$OTA_SSH_HOST" "RELEASE_REPO=$GITHUB_REPOSITORY RELEASE_TAG=$RELEASE_TAG bash -s" < scripts/ota-update-server.sh

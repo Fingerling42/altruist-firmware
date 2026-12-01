@@ -1,11 +1,17 @@
 name: Upload Binaries to Release
 
+# A published release is the Stable channel: its images go to the web installer
+# (PinoutLimited/webflasher builds from the latest release) and to the OTA
+# update server.
+
 on:
   release:
     types: [created]
 
 jobs:
   build:
+    # the rolling `testing` pre-release is handled by deploy-to-webflasher.yml
+    if: ${{ !github.event.release.prerelease }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -31,6 +37,9 @@ jobs:
           set -euo pipefail
           pio run -e esp32c6_urban_en -e esp32c6_urban_ru -e esp32c6_inside_en -e esp32c6_inside_ru -e esp32c3_urban_en -e esp32c3_urban_ru
 
+      - name: Write build info
+        run: python scripts/write_build_info.py --channel stable --commit "${{ github.sha }}" --out builds/build-info.json
+
       - name: Upload Stable binaries to release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
@@ -43,5 +52,44 @@ jobs:
             builds/latest32c6urb_ru.bin*
             builds/latest32c6ins_en.bin*
             builds/latest32c6ins_ru.bin*
+            builds/latest32c3_en.version
+            builds/latest32c3_ru.version
+            builds/latest32c6urb_en.version
+            builds/latest32c6urb_ru.version
+            builds/latest32c6ins_en.version
+            builds/latest32c6ins_ru.version
+            builds/build-info.json
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Rebuild the web installer
+        env:
+          GH_TOKEN: ${{ secrets.WEBFLASHER_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "WEBFLASHER_DISPATCH_TOKEN is not set; the installer picks the release up on its hourly run."
+            exit 0
+          fi
+          gh api repos/PinoutLimited/webflasher/dispatches -f event_type=altruist-firmware-published
+
+  deploy-ota:
+    # Rotate the stable firmware snapshots on the OTA update server once the
+    # release images are uploaded.
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    concurrency:
+      group: altruist-ota-deployment
+      cancel-in-progress: false
+    steps:
+      - name: Checkout altruist-firmware
+        uses: actions/checkout@v4
+
+      - name: Rotate stable firmware on the OTA update server
+        uses: ./.github/actions/deploy-ota
+        with:
+          release-tag: ${{ github.event.release.tag_name }}
+          ssh-host: ${{ secrets.OTA_SSH_HOST }}
+          ssh-user: ${{ secrets.OTA_SSH_USER }}
+          ssh-key: ${{ secrets.OTA_SSH_KEY }}

@@ -1,22 +1,26 @@
-name: Deploy Altruist firmware to Webflasher
+name: Publish Altruist Testing firmware
+
+# Every push to esp32-dev rebuilds the Testing firmware and publishes it to the
+# rolling pre-release tagged `testing`. The web installer
+# (PinoutLimited/webflasher) takes its Testing images from there; Stable comes
+# from the latest published release (push-binaries-to-release.yml).
 
 on:
   push:
     branches:
-      - esp32
       - esp32-dev
   workflow_dispatch: {}
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: altruist-webflasher-deployment
+  group: altruist-testing-publication
   cancel-in-progress: false
 
 jobs:
-  deploy:
-    if: github.ref_name == 'esp32' || github.ref_name == 'esp32-dev'
+  publish-testing:
+    if: github.ref_name == 'esp32-dev'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout altruist-firmware
@@ -30,28 +34,7 @@ jobs:
       - name: Install PlatformIO
         run: pip install platformio
 
-      - name: Read firmware versions
-        run: |
-          set -euo pipefail
-          urban_version=$(sed -n 's/^#define SOFTWARE_VERSION_BASE "\(R-URB_[^"]*\)"/\1/p' defines.h)
-          insight_version=$(sed -n 's/^#define SOFTWARE_VERSION_BASE "\(R-INS_[^"]*\)"/\1/p' defines.h)
-          test -n "$urban_version"
-          test -n "$insight_version"
-          echo "URBAN_VERSION=$urban_version" >> "$GITHUB_ENV"
-          echo "INSIGHT_VERSION=$insight_version" >> "$GITHUB_ENV"
-
-      - name: Build Stable release firmware
-        if: github.ref_name == 'esp32'
-        env:
-          ALTRUIST_CHANNEL_TESTING: '0'
-          ALTRUIST_HEALTH_TELEMETRY: '1'
-          ALTRUIST_BUILD_COMMIT: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          pio run -e esp32c6_urban_en -e esp32c6_urban_ru -e esp32c6_inside_en -e esp32c6_inside_ru -e esp32c3_urban_en -e esp32c3_urban_ru
-
-      - name: Build Testing release firmware
-        if: github.ref_name == 'esp32-dev'
+      - name: Build Testing firmware
         env:
           ALTRUIST_CHANNEL_TESTING: '1'
           ALTRUIST_HEALTH_TELEMETRY: '1'
@@ -60,83 +43,33 @@ jobs:
           set -euo pipefail
           pio run -e esp32c3_urban_en -e esp32c3_urban_ru -e esp32c6_urban_en -e esp32c6_urban_ru -e esp32c6_inside_en -e esp32c6_inside_ru
 
-      - name: Checkout webflasher repo
-        uses: actions/checkout@v4
-        with:
-          repository: airalab/webflasher
-          token: ${{ secrets.GH_PAT }}
-          path: webflasher
+      - name: Write build info
+        run: python scripts/write_build_info.py --channel testing --commit "${{ github.sha }}" --out builds/build-info.json
 
-      - name: Update webflasher firmware
+      - name: Publish to the testing pre-release
         env:
-          BRANCH: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          cd webflasher
-
-          git config user.name "Altruist Actions"
-          git config user.email "ci-automation@example.com"
-
-          if [[ "$BRANCH" == "esp32-dev" ]]; then
-            channel="testing"
-            label="Testing"
-            artifacts=(
-              latest32c3_en_testing
-              latest32c3_ru_testing
-              latest32c6urb_en_testing
-              latest32c6urb_ru_testing
-              latest32c6ins_en_testing
-              latest32c6ins_ru_testing
-            )
-          else
-            channel="stable"
-            label="Stable"
-            artifacts=(
-              latest32c3_en
-              latest32c3_ru
-              latest32c6urb_en
-              latest32c6urb_ru
-              latest32c6ins_en
-              latest32c6ins_ru
-            )
+          notes="Rolling Testing build from esp32-dev at ${SHA}. Replaced on every push; not for production devices."
+          if ! gh release view testing >/dev/null 2>&1; then
+            gh release create testing --prerelease --title "Testing build" --notes "$notes" --target "$SHA"
           fi
+          gh release upload testing --clobber \
+            builds/latest32c*_testing.bin builds/latest32c*_testing.bin.md5 builds/latest32c*_testing.version \
+            builds/latest32c*_dev.bin builds/latest32c*_dev.bin.md5 builds/latest32c*_dev.version \
+            builds/build-info.json
+          # point the tag at the commit the images were built from
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/git/refs/tags/testing" -f sha="$SHA" -F force=true >/dev/null
+          gh release edit testing --prerelease --notes "$notes"
 
-          for artifact in "${artifacts[@]}"; do
-            cp "../builds/${artifact}.bin" firmware/Altruist/
-            cp "../builds/${artifact}.bin.md5" firmware/Altruist/
-            if [[ -f "../builds/${artifact}.version" ]]; then
-              cp "../builds/${artifact}.version" firmware/Altruist/
-            fi
-          done
-
-          python scripts/update_altruist_manifests.py \
-            --channel "$channel" \
-            --urban-version "$URBAN_VERSION" \
-            --insight-version "$INSIGHT_VERSION" \
-            --commit "$SHA"
-
-          git add firmware/Altruist manifest
-          git commit -m "Update Altruist ${label} firmware from ${SHA:0:8}" || exit 0
-          git push origin HEAD:main
-
-  deploy-ota:
-    # Rotate the stable firmware snapshots on the OTA update server after the
-    # stable webflasher deployment succeeded (esp32 branch only; esp32-dev is
-    # the testing channel and is not served by the OTA server).
-    if: github.ref_name == 'esp32'
-    needs: deploy
-    runs-on: ubuntu-24.04
-    concurrency:
-      group: altruist-ota-deployment
-      cancel-in-progress: false
-    steps:
-      - name: Checkout altruist-firmware
-        uses: actions/checkout@v4
-
-      - name: Rotate stable firmware on the OTA update server
-        uses: ./.github/actions/deploy-ota
-        with:
-          ssh-host: ${{ secrets.OTA_SSH_HOST }}
-          ssh-user: ${{ secrets.OTA_SSH_USER }}
-          ssh-key: ${{ secrets.OTA_SSH_KEY }}
+      - name: Rebuild the web installer
+        env:
+          GH_TOKEN: ${{ secrets.WEBFLASHER_DISPATCH_TOKEN }}
+        run: |
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "WEBFLASHER_DISPATCH_TOKEN is not set; the installer picks the build up on its hourly run."
+            exit 0
+          fi
+          gh api repos/PinoutLimited/webflasher/dispatches -f event_type=altruist-firmware-published
