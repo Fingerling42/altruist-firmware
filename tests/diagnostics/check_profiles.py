@@ -22,6 +22,7 @@ class BuildEnv(dict):
     def __init__(self, section):
         super().__init__(BUILD_FLAGS=flags(section))
         self.section = section
+        self.middleware = []
 
     def GetProjectOption(self, name, default=""):
         return CONFIG[self.section].get(name, default)
@@ -39,8 +40,8 @@ class BuildEnv(dict):
         for key, value in kwargs.items():
             self.setdefault(key, []).extend(value)
 
-    def AddBuildMiddleware(self, callback):
-        self.middleware = callback
+    def AddBuildMiddleware(self, callback, pattern=None):
+        self.middleware.append((callback.__name__, pattern))
 
 
 def preprocess(path, defines):
@@ -75,6 +76,7 @@ class DiagnosticsProfiles(unittest.TestCase):
                         self.assertEqual(metadata["ALTRUIST_BUILD_PROFILE"], '"debug"' if debug else '"release"')
                         self.assertEqual(namespace["health_telemetry"], debug and health == "1")
                         self.assertEqual(namespace["testing_channel"], channel == "1")
+                        self.assertEqual(("_sta_usb_logging", "*STA.cpp") in env.middleware, debug)
 
     def test_release_output_and_functional_paths(self):
         sources = [ROOT / "airrohr-firmware.ino", *ROOT.glob("apis/**/*.cpp"),

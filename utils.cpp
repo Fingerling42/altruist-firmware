@@ -217,6 +217,18 @@ static constexpr bool project_diagnostics_enabled = true;
 static constexpr bool project_diagnostics_enabled = false;
 #endif
 
+#if defined(ALTRUIST_BUILD_DEBUG)
+int altruistStaLogPrintf(const char *format, ...)
+{
+	if (s_usb_log_quiet) return 0;
+	va_list args;
+	va_start(args, format);
+	const int written = static_cast<int>(Serial.vprintf(format, args));
+	va_end(args);
+	return written;
+}
+#endif
+
 static void rom_putc_to_usb(char c)
 {
 	if (!project_diagnostics_enabled || !c || s_usb_log_quiet) {
