@@ -125,6 +125,34 @@ def _library_diagnostics(build_env, node):
 
 
 env.AddBuildMiddleware(_library_diagnostics)
+
+
+def _sta_usb_logging(build_env, node):
+    source = Path(node.srcnode().get_abspath())
+    framework = Path(build_env.PioPlatform().get_package_dir("framework-arduinoespressif32"))
+    if source.resolve() != (framework / "libraries/WiFi/src/STA.cpp").resolve():
+        return node
+
+    # Arduino log_printf emits each byte through a ROM hook that bypasses HWCDC's TX lock.
+    original = source.read_text(encoding="utf-8")
+    anchor = 'esp_netif_t *get_esp_interface_netif(esp_interface_t interface);'
+    if original.count(anchor) != 1:
+        raise RuntimeError(f"Expected Arduino STA declarations in {source}")
+    patched = original.replace(
+        anchor,
+        "int altruistStaLogPrintf(const char *format, ...);\n"
+        "#define log_printf altruistStaLogPrintf\n\n" + anchor,
+    )
+    directory = Path(build_env.subst("$PROJECT_DIR")) / ".pio" / "altruist_sta"
+    output = directory / build_env.subst("$PIOENV") / source.name
+    output.parent.mkdir(parents=True, exist_ok=True)
+    if not output.exists() or output.read_text(encoding="utf-8") != patched:
+        output.write_text(patched, encoding="utf-8")
+    return build_env.File(str(output))
+
+
+if debug_profile:
+    env.AddBuildMiddleware(_sta_usb_logging, "*STA.cpp")
 print("Altruist build:")
 print(f"  source: {channel_source}")
 print(f"  branch: {git_branch or 'detached/unknown'}")
