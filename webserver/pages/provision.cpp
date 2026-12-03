@@ -12,62 +12,23 @@ void webserver_provision_page(String& page_content) {
 	page_content += F("</h3><p class='code-mono hub-provision__addr' id='provision-current'>—</p>"
 		"</section>"
 		"<form id='provision-form' class='page-form hub-provision' autocomplete='off' onsubmit='return false;'"
-		" data-err-mnemonic='");
-	page_content += FPSTR(INTL_PROVISION_ERR_MNEMONIC);
-	page_content += F("' data-err-index='");
-	page_content += FPSTR(INTL_PROVISION_ERR_INDEX);
-	page_content += F("' data-err-crypto='");
-	page_content += FPSTR(INTL_PROVISION_ERR_CRYPTO);
+		" data-err-hex='");
+	page_content += FPSTR(INTL_PROVISION_ERR_HEX);
 	page_content += F("' data-err-install='");
 	page_content += FPSTR(INTL_PROVISION_ERR_INSTALL);
 	page_content += F("' data-confirm-install='");
 	page_content += FPSTR(INTL_PROVISION_CONFIRM);
 	page_content += F("' data-ok-install='");
 	page_content += FPSTR(INTL_PROVISION_OK);
-	page_content += F("' data-mismatch='");
-	page_content += FPSTR(INTL_PROVISION_MISMATCH);
-	page_content += F("' data-need-browser='");
-	page_content += FPSTR(INTL_PROVISION_NEED_BROWSER);
 	page_content += F("'>"
 		"<div id='provision-status' class='ui-notice' hidden></div>"
 		"<section class='config-section'><h2 class='config-section__title'>");
-	page_content += FPSTR(INTL_PROVISION_SEED);
-	page_content += F("</h2><div class='config-section__body'>"
-		"<textarea id='provision-seed' rows='3' spellcheck='false' autocapitalize='off' autocomplete='off'></textarea>"
-		"<p class='form-hint'>");
-	page_content += FPSTR(INTL_PROVISION_SEED_HINT);
-	page_content += F("</p>"
-		"<label class='hub-backup__file-label' for='provision-password'>");
-	page_content += FPSTR(INTL_PROVISION_PASSWORD);
-	page_content += F("</label>"
-		"<div class='password-wrap'>"
-		"<input id='provision-password' type='password' autocomplete='off'/>");
-	page_content += FPSTR(WEB_PASSWORD_TOGGLE_BTN);
-	page_content += F("</div>"
-		"<p class='form-hint'>");
-	page_content += FPSTR(INTL_PROVISION_PASSWORD_HINT);
-	page_content += F("</p>"
-		"<label class='hub-backup__file-label' for='provision-index'>");
-	page_content += FPSTR(INTL_PROVISION_INDEX);
-	page_content += F("</label>"
-		"<input id='provision-index' type='number' min='0' step='1' value='0'/>"
-		"<p class='form-hint'>");
-	page_content += FPSTR(INTL_PROVISION_INDEX_HINT);
-	page_content += F("</p>"
-		"<button type='button' class='encrypt-key-btn' id='provision-derive'>");
-	page_content += FPSTR(INTL_PROVISION_DERIVE);
-	page_content += F("</button></div></section>"
-		"<section id='provision-result' class='config-section' hidden><h2 class='config-section__title'>");
-	page_content += FPSTR(INTL_PROVISION_ADDRESS);
-	page_content += F("</h2><div class='config-section__body'>"
-		"<p class='form-hint'><strong>");
-	page_content += FPSTR(INTL_PROVISION_PATH);
-	page_content += F(":</strong> <code id='provision-path' class='code-mono code-mono--inline'></code></p>"
-		"<p class='code-mono hub-provision__addr' id='provision-address'></p>"
-		"<details class='hub-provision__hex-wrap'><summary>");
 	page_content += FPSTR(INTL_PROVISION_HEX);
-	page_content += F("</summary>"
-		"<p class='code-mono hub-provision__hex' id='provision-hex'></p></details>"
+	page_content += F("</h2><div class='config-section__body'>"
+		"<textarea id='provision-hex' rows='2' spellcheck='false' autocapitalize='off' autocomplete='off'></textarea>"
+		"<p class='form-hint'>");
+	page_content += FPSTR(INTL_PROVISION_HEX_HINT);
+	page_content += F("</p>"
 		"<label class='guest-option' for='provision-ack'>"
 		"<input type='checkbox' id='provision-ack'>"
 		"<span>");

@@ -118,6 +118,8 @@ namespace cfg {
 
 	extern unsigned leds_brightness;
 	extern bool leds_on;
+	/** Insight: 0 = off, 1 = always (legacy segments), 2 = air/CO2 alerts (default). */
+	extern unsigned leds_mode;
 	extern unsigned leds_off_hour;
 	extern unsigned leds_on_hour;
 	/** Sleep analytics window: minutes from midnight [0..1439] (local). NVS keys stay *_hour for compatibility; values <=23 are treated as legacy whole hours. */

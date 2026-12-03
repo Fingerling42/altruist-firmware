@@ -510,10 +510,10 @@
 #define INTL_PROVISION_TITLE "Install sensor key"
 #endif
 #ifndef INTL_PROVISION_INTRO
-#define INTL_PROVISION_INTRO "Derive MASTER_SEED//N in this browser, then write only the hex to the device. The mnemonic never leaves your computer."
+#define INTL_PROVISION_INTRO "Paste this sensor's 64-character hex Ed25519 key. Derive MASTER_SEED//N on the computer (cps identity inspect), not on the device."
 #endif
 #ifndef INTL_PROVISION_CARD_HINT
-#define INTL_PROVISION_CARD_HINT "Replace this device key from a Sensor.Social master seed (hard derivation //N)."
+#define INTL_PROVISION_CARD_HINT "Install a 64-hex Ed25519 key. No seed phrase on the device."
 #endif
 #ifndef INTL_PROVISION_OPEN
 #define INTL_PROVISION_OPEN "Open key install"
@@ -521,35 +521,11 @@
 #ifndef INTL_PROVISION_CURRENT
 #define INTL_PROVISION_CURRENT "Current address"
 #endif
-#ifndef INTL_PROVISION_SEED
-#define INTL_PROVISION_SEED "Master seed"
-#endif
-#ifndef INTL_PROVISION_SEED_HINT
-#define INTL_PROVISION_SEED_HINT "12/24-word phrase from the box, or 64 hex of the root key. Not sent to the device."
-#endif
-#ifndef INTL_PROVISION_PASSWORD
-#define INTL_PROVISION_PASSWORD "Derivation password"
-#endif
-#ifndef INTL_PROVISION_PASSWORD_HINT
-#define INTL_PROVISION_PASSWORD_HINT "Usually empty. Only if the seed was created with a password."
-#endif
-#ifndef INTL_PROVISION_INDEX
-#define INTL_PROVISION_INDEX "Sensor index N"
-#endif
-#ifndef INTL_PROVISION_INDEX_HINT
-#define INTL_PROVISION_INDEX_HINT "0 for the first sensor, 1 for the second, and so on. Path is MASTER_SEED//N."
-#endif
-#ifndef INTL_PROVISION_DERIVE
-#define INTL_PROVISION_DERIVE "Derive locally"
-#endif
-#ifndef INTL_PROVISION_PATH
-#define INTL_PROVISION_PATH "Path"
-#endif
-#ifndef INTL_PROVISION_ADDRESS
-#define INTL_PROVISION_ADDRESS "Derived address"
-#endif
 #ifndef INTL_PROVISION_HEX
-#define INTL_PROVISION_HEX "Key (hex)"
+#define INTL_PROVISION_HEX "Sensor key (hex)"
+#endif
+#ifndef INTL_PROVISION_HEX_HINT
+#define INTL_PROVISION_HEX_HINT "64 hex characters (optional 0x). Child key only — not the mnemonic."
 #endif
 #ifndef INTL_PROVISION_ACK
 #define INTL_PROVISION_ACK "I understand this replaces the key on this device"
@@ -557,14 +533,8 @@
 #ifndef INTL_PROVISION_INSTALL
 #define INTL_PROVISION_INSTALL "Install on this device"
 #endif
-#ifndef INTL_PROVISION_ERR_MNEMONIC
-#define INTL_PROVISION_ERR_MNEMONIC "Invalid seed phrase."
-#endif
-#ifndef INTL_PROVISION_ERR_INDEX
-#define INTL_PROVISION_ERR_INDEX "Index must be 0 or a positive integer."
-#endif
-#ifndef INTL_PROVISION_ERR_CRYPTO
-#define INTL_PROVISION_ERR_CRYPTO "Could not derive the key. Check the seed and index."
+#ifndef INTL_PROVISION_ERR_HEX
+#define INTL_PROVISION_ERR_HEX "Enter a 64-character hex key."
 #endif
 #ifndef INTL_PROVISION_ERR_INSTALL
 #define INTL_PROVISION_ERR_INSTALL "Could not write the key to the device."
@@ -574,12 +544,6 @@
 #endif
 #ifndef INTL_PROVISION_OK
 #define INTL_PROVISION_OK "Key saved. The device is restarting…"
-#endif
-#ifndef INTL_PROVISION_MISMATCH
-#define INTL_PROVISION_MISMATCH "Device address does not match the derived address."
-#endif
-#ifndef INTL_PROVISION_NEED_BROWSER
-#define INTL_PROVISION_NEED_BROWSER "Could not derive a key in this browser. Try another browser or update Chrome."
 #endif
 #ifndef INTL_GUEST_RESTORE_HINT
 #define INTL_GUEST_RESTORE_HINT "Have a backup from before the reset? Restore it here to bring back Wi‑Fi, owner key, and settings — then the device restarts."
@@ -846,6 +810,27 @@
 
 #ifndef INTL_PANEL_TITLE_LEDS
 #define INTL_PANEL_TITLE_LEDS "LEDs"
+#endif
+#ifndef INTL_LEDS_MODE_GROUP
+#define INTL_LEDS_MODE_GROUP "LED mode"
+#endif
+#ifndef INTL_LEDS_MODE_OFF
+#define INTL_LEDS_MODE_OFF "Off"
+#endif
+#ifndef INTL_LEDS_MODE_OFF_HINT
+#define INTL_LEDS_MODE_OFF_HINT "The strip stays dark."
+#endif
+#ifndef INTL_LEDS_MODE_ALWAYS
+#define INTL_LEDS_MODE_ALWAYS "Always on"
+#endif
+#ifndef INTL_LEDS_MODE_ALWAYS_HINT
+#define INTL_LEDS_MODE_ALWAYS_HINT "Rainbow segments for all sensors. Night schedule still applies."
+#endif
+#ifndef INTL_LEDS_MODE_ALERTS
+#define INTL_LEDS_MODE_ALERTS "Alerts"
+#endif
+#ifndef INTL_LEDS_MODE_ALERTS_HINT
+#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: left PM, right CO2. Stays on at night."
 #endif
 
 #ifndef INTL_PANEL_TITLE_SLEEP_ANALYTICS

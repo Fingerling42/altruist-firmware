@@ -68,6 +68,16 @@
   var onHour = byId('leds_on_hour');
   if (offHour) { offHour.min = '0'; offHour.max = '23'; offHour.step = '1'; }
   if (onHour) { onHour.min = '0'; onHour.max = '23'; onHour.step = '1'; }
+  var ledsModeRadios = document.querySelectorAll('input[name="leds_mode"]');
+  if (ledsModeRadios.length) {
+    function syncLedsMode() {
+      var mode = '2';
+      ledsModeRadios.forEach(function(r) { if (r.checked) mode = r.value; });
+      toggleDisplay(byId('leds-always-options'), mode === '1');
+    }
+    ledsModeRadios.forEach(function(r) { r.addEventListener('change', syncLedsMode); });
+    syncLedsMode();
+  }
 
   var morningAuto = byId('analytics_morning_autoswitch');
   if (morningAuto) {

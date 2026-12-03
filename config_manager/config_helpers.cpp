@@ -573,6 +573,24 @@ void readConfig(bool oldconfig) {
 			cfg::leds_brightness = 100;
 			rewriteConfig = true;
 		}
+#ifdef ALTRUIST_INSIGHT
+		// Missing key after OTA: alerts (2). If the user had already turned LEDs off, stay off.
+		if (json["leds_mode"].isNull()) {
+			cfg::leds_mode = cfg::leds_on ? LEDS_MODE_ALERTS : LEDS_MODE_OFF;
+			rewriteConfig = true;
+		}
+		if (cfg::leds_mode > LEDS_MODE_ALERTS) {
+			cfg::leds_mode = LEDS_MODE_ALERTS;
+			rewriteConfig = true;
+		}
+		{
+			const bool on = (cfg::leds_mode != LEDS_MODE_OFF);
+			if (cfg::leds_on != on) {
+				cfg::leds_on = on;
+				rewriteConfig = true;
+			}
+		}
+#endif
 		// Connectivity regions are only RU / Global now; migrate legacy continent ids.
 		if (strcmp(cfg::current_reg, REGION_RU) != 0 &&
 		    strcmp(cfg::current_reg, REGION_GLOBAL) != 0) {

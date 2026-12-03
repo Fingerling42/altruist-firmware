@@ -56,12 +56,13 @@ void apply_log_request(WebServer& server) {
 }
 
 void append_log_controls(String& page_content, const char* path) {
-	page_content += F("<p>" INTL_SUPPORT_VOLATILE "</p>");
+	page_content += F("<div class='debug-log-controls'>");
+	page_content += F("<p class='form-hint'>" INTL_SUPPORT_VOLATILE "</p>");
 #if !defined(ALTRUIST_BUILD_DEBUG)
-	page_content += F("<p>" INTL_SUPPORT_LIMIT "</p>");
+	page_content += F("<p class='form-hint'>" INTL_SUPPORT_LIMIT "</p>");
 #else
 #if ALTRUIST_FORCE_LOG_LEVEL > 0
-	page_content += F("<p>" INTL_SUPPORT_FORCED "</p>");
+	page_content += F("<p class='form-hint'>" INTL_SUPPORT_FORCED "</p>");
 #endif
 #endif
 	page_content += F("<div class='debug-level-grid'>");
@@ -88,9 +89,10 @@ void append_log_controls(String& page_content, const char* path) {
 		                level == 3 ? F(INTL_SUPPORT_EVENTS) : level == 4 ? F(INTL_SUPPORT_DETAIL) : F(INTL_SUPPORT_MAX_DETAIL);
 		page_content += F("</a>");
 	}
-	page_content += F("</div><p><a class='debug-level-btn' href='");
+	page_content += F("</div><a class='debug-level-btn debug-level-btn--wide' href='");
 	page_content += path;
-	page_content += F("?status=1'>" INTL_SUPPORT_STATUS "</a> " INTL_SUPPORT_STATUS_HINT "</p>");
+	page_content += F("?status=1'>" INTL_SUPPORT_STATUS "</a>");
+	page_content += F("<p class='form-hint'>" INTL_SUPPORT_STATUS_HINT "</p></div>");
 }
 } // namespace
 

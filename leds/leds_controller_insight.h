@@ -59,9 +59,13 @@ class LedControllerInsight {
             : sensors_data(_data), mutex(_mutex), pixels(LED_COUNT, LED_PIN, NEO_GRB + NEO_KHZ800) {}
         void init();
         void process();
+        /** True while CO2 is pulsing — LED task should tick ~100 ms. */
+        bool wantsHighRateLedTicks() const;
         /** After a synchronous boot paint, allow another refresh after delay_ms (then normal REFRESH_INTERVAL cadence). */
         void scheduleNextLedRefresh(unsigned long delay_ms);
         void setSleepMode(bool enabled);
+        /** Soft white bar while Loading / Connecting. Fades in and out. */
+        void setLoadingLights(bool on);
 
     private:
         static const uint8_t SEGMENT_COUNT = 11;
@@ -71,10 +75,39 @@ class LedControllerInsight {
         uint32_t last_refresh_time = 0;
         uint8_t current_time_brightness = 255;
         bool sleep_mode = false;
+        bool strip_idle = true;
         bool segment_initialized[SEGMENT_COUNT] = {false};
         uint32_t segment_last_color[SEGMENT_COUNT] = {0};
 
+        unsigned long alert_last_frame_ms = 0;
+        unsigned long alert_last_sample_ms = 0;
+        bool alert_co2_latched = false;
+        bool alert_pm_latched = false;
+        float alert_co2_shown = 0.f;
+        float alert_pm_shown = 0.f;
+        float alert_co2_severity = 0.f;
+        float alert_pm_severity = 0.f;
+        float alert_co2_severity_target = 0.f;
+        float alert_pm_severity_target = 0.f;
+        uint8_t alert_mode_seen = 255;
+        bool alert_snap_envelopes = false;
+        bool loading_lights = false;
+        bool alert_split = false;
+        float last_paint_pm_glow = -1.f;
+        float last_paint_co2_env = -1.f;
+        float last_paint_pm_sev = -1.f;
+        float last_paint_co2_sev = -1.f;
+
         void _setAllPixels(uint32_t color);
+        void _clearStripIdle();
+        void _processAlerts();
+        void _sampleAlerts();
+        void _applyAlertBrightness();
+        uint32_t _alertColor(float severity);
+        void _paintBreathe(uint8_t from, uint8_t to_ex, uint32_t color, float envelope, unsigned long now);
+        void _paintSolid(uint8_t from, uint8_t to_ex, uint32_t color, float envelope,
+                         bool fade_keep_hue = false);
+        void _fadeLoadingBar(float from, float to);
         uint32_t getColor(ColorName c) {
             switch (c) {
                 case ColorName::RED_LED:    return pixels.Color(255, 0, 0);

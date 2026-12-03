@@ -1256,7 +1256,6 @@ void sensorAndAPIWorker(void *pvParameters) {
 
 void ledsWorker(void *pvParameters) {
 	for (;;) {
-		vTaskDelay(10 / portTICK_PERIOD_MS);
 		markCrashSection(CRASH_SECTION_LED_UPDATE);
 #ifdef ALTRUIST_URBAN_HW_UI
 		const bool urban_has_saved_wifi = wifiHasSavedStationCredentials();
@@ -1311,9 +1310,19 @@ void ledsWorker(void *pvParameters) {
 		leds_controller_urban.process();
 #endif
 #ifdef ALTRUIST_INSIGHT
-		leds_controller_insight.process();
+		// Hold the same mutex as the panel so NeoPixel bit-bang cannot stall
+		// a full refresh while the screen is inverted.
+		if (displayManager.tryLockForLedUpdate()) {
+			leds_controller_insight.process();
+			displayManager.unlockForLedUpdate();
+		}
 #endif
 		markCrashSection(CRASH_SECTION_IDLE);
+#ifdef ALTRUIST_INSIGHT
+		vTaskDelay((leds_controller_insight.wantsHighRateLedTicks() ? 100 : 200) / portTICK_PERIOD_MS);
+#else
+		vTaskDelay(10 / portTICK_PERIOD_MS);
+#endif
 	}
 }
 
@@ -1525,6 +1534,7 @@ void setup(void) {
 #endif
 #ifdef ALTRUIST_INSIGHT
 	leds_controller_insight.init();
+	leds_controller_insight.setLoadingLights(true);
 #endif
 	bool reset_needed = false;
 #ifdef ALTRUIST_URBAN_HW_UI
@@ -1836,8 +1846,8 @@ void setup(void) {
 	// would otherwise miss the 100 ms timeout and stay dark until scheduleNextLedRefresh.
 	if (wifiHasSavedStationCredentials()) {
 		displayManager.setScreen(ScreenPage::MAIN);
-		leds_controller_insight.process();
 		displayManager.process(btn_press);
+		leds_controller_insight.process();
 		leds_controller_insight.scheduleNextLedRefresh(4000);
 	}
 #endif
@@ -1869,9 +1879,17 @@ void setup(void) {
 	xTaskCreatePinnedToCore(
 		ledsWorker,  // task function
 		"LedsWorker",   // name
+#ifdef ALTRUIST_INSIGHT
+		4096,
+#else
 		2048,                // stack size
+#endif
 		NULL,                // parameters
+#ifdef ALTRUIST_INSIGHT
+		1,                   // same as loop: do not starve e-paper while animating
+#else
 		2,                   // priority (>=1 to not be preempted too much)
+#endif
 		NULL,                // task handle (optional)
 		0                    // core 0 (ESP32-C3/C6 is single-core anyway)
 	);
