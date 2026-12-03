@@ -830,7 +830,7 @@
 #define INTL_LEDS_MODE_ALERTS "Alerts"
 #endif
 #ifndef INTL_LEDS_MODE_ALERTS_HINT
-#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: the whole bar takes turns, 4 s each. Stays on at night."
+#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: the whole bar takes turns, 30 s each. Stays on at night."
 #endif
 
 #ifndef INTL_PANEL_TITLE_SLEEP_ANALYTICS
