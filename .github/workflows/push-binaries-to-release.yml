@@ -64,10 +64,10 @@ jobs:
 
       - name: Rebuild the web installer
         env:
-          GH_TOKEN: ${{ secrets.WEBFLASHER_DISPATCH_TOKEN }}
+          GH_TOKEN: ${{ secrets.WEBFLASHER_DISPATCH_TOKEN || secrets.GH_PAT }}
         run: |
           if [[ -z "$GH_TOKEN" ]]; then
-            echo "WEBFLASHER_DISPATCH_TOKEN is not set; the installer picks the release up on its hourly run."
+            echo "No WEBFLASHER_DISPATCH_TOKEN or GH_PAT; the installer picks the release up on its hourly run."
             exit 0
           fi
           gh api repos/PinoutLimited/webflasher/dispatches -f event_type=altruist-firmware-published
