@@ -40,8 +40,8 @@ static uint32_t scaleColorF(uint32_t color, float mul) {
     return ((uint32_t)r2 << 16) | ((uint32_t)g2 << 8) | (uint32_t)b2;
 }
 
-/** Whole-strip PM glow vs CO2 breath when both alerts are on. Matches breathe period. */
-static constexpr unsigned long kAlertDualSlotMs = 4000UL;
+/** Whole-strip PM glow vs CO2 breath when both alerts are on. */
+static constexpr unsigned long kAlertDualSlotMs = 30000UL;
 
 
 void LedControllerInsight::init() {
@@ -509,7 +509,7 @@ constexpr unsigned long kAlertSampleMs = 1000UL;
 constexpr float kAlertSlewTauUpS = 6.5f;
 constexpr float kAlertSlewTauDownS = 14.f;
 constexpr float kAlertColorTauS = 7.f;
-constexpr float kBreathePeriodMs = (float)kAlertDualSlotMs;
+constexpr float kBreathePeriodMs = 4000.f;
 
 float clampf(float v, float lo, float hi) {
     if (v < lo) return lo;
@@ -759,13 +759,14 @@ void LedControllerInsight::_processAlerts() {
         last_paint_pm_glow = -1.f;
         last_paint_co2_env = -1.f;
         alert_dual = false;
+        alert_dual_start_ms = 0;
         last_paint_dual_co2 = false;
         _clearStripIdle();
         return;
     }
 
     const bool both = alert_pm_shown > 0.18f && alert_co2_shown > 0.18f;
-    if (both && !alert_dual) {
+    if (both && alert_dual_start_ms == 0) {
         alert_dual_start_ms = now;
     }
     alert_dual = both;
