@@ -92,7 +92,9 @@ class LedControllerInsight {
         uint8_t alert_mode_seen = 255;
         bool alert_snap_envelopes = false;
         bool loading_lights = false;
-        bool alert_split = false;
+        bool alert_dual = false;
+        unsigned long alert_dual_start_ms = 0;
+        bool last_paint_dual_co2 = false;
         float last_paint_pm_glow = -1.f;
         float last_paint_co2_env = -1.f;
         float last_paint_pm_sev = -1.f;
