@@ -40,6 +40,9 @@ static uint32_t scaleColorF(uint32_t color, float mul) {
     return ((uint32_t)r2 << 16) | ((uint32_t)g2 << 8) | (uint32_t)b2;
 }
 
+/** Whole-strip PM glow vs CO2 breath when both alerts are on. Matches breathe period. */
+static constexpr unsigned long kAlertDualSlotMs = 4000UL;
+
 
 void LedControllerInsight::init() {
     if (LED_PIN == -1) {
@@ -81,7 +84,14 @@ bool LedControllerInsight::wantsHighRateLedTicks() const {
     if (cfg::leds_mode != LEDS_MODE_ALERTS) {
         return false;
     }
-    return alert_co2_latched && alert_co2_shown >= 0.82f;
+    if (!(alert_co2_latched && alert_co2_shown >= 0.82f)) {
+        return false;
+    }
+    if (alert_dual) {
+        const unsigned long pos = msSince(alert_dual_start_ms) % (kAlertDualSlotMs * 2UL);
+        return pos >= kAlertDualSlotMs;
+    }
+    return true;
 }
 
 void LedControllerInsight::_fadeLoadingBar(float from, float to) {
@@ -499,7 +509,7 @@ constexpr unsigned long kAlertSampleMs = 1000UL;
 constexpr float kAlertSlewTauUpS = 6.5f;
 constexpr float kAlertSlewTauDownS = 14.f;
 constexpr float kAlertColorTauS = 7.f;
-constexpr float kBreathePeriodMs = 4000.f;
+constexpr float kBreathePeriodMs = (float)kAlertDualSlotMs;
 
 float clampf(float v, float lo, float hi) {
     if (v < lo) return lo;
@@ -748,24 +758,36 @@ void LedControllerInsight::_processAlerts() {
     if (alert_pm_shown <= 0.f && alert_co2_shown <= 0.f) {
         last_paint_pm_glow = -1.f;
         last_paint_co2_env = -1.f;
+        alert_dual = false;
+        last_paint_dual_co2 = false;
         _clearStripIdle();
         return;
     }
 
-    if (alert_pm_shown > 0.18f && alert_co2_shown > 0.18f) {
-        alert_split = true;
-    } else if (alert_pm_shown <= 0.f || alert_co2_shown <= 0.f) {
-        alert_split = false;
+    const bool both = alert_pm_shown > 0.18f && alert_co2_shown > 0.18f;
+    if (both && !alert_dual) {
+        alert_dual_start_ms = now;
     }
+    alert_dual = both;
+    bool dual_co2 = false;
+    unsigned long dual_in_slot = 0;
+    if (alert_dual) {
+        const unsigned long pos = msSince(alert_dual_start_ms) % (kAlertDualSlotMs * 2UL);
+        dual_co2 = pos >= kAlertDualSlotMs;
+        dual_in_slot = dual_co2 ? (pos - kAlertDualSlotMs) : pos;
+    }
+    const bool show_co2 = alert_dual ? dual_co2 : (alert_co2_shown >= alert_pm_shown);
+
     const uint32_t pm_c = _alertColor(alert_pm_severity);
     const uint32_t co2_c = _alertColor(alert_co2_severity);
     const float pm_glow = alert_pm_latched
                               ? alert_pm_shown * (0.40f + 0.60f * alert_pm_severity)
                               : alert_pm_shown;
-    const bool breathe = alert_co2_latched && alert_co2_shown >= 0.82f;
+    const bool breathe = show_co2 && alert_co2_latched && alert_co2_shown >= 0.82f;
     const bool fading = (alert_pm_shown > 0.f && !alert_pm_latched) ||
                         (alert_co2_shown > 0.f && !alert_co2_latched);
-    if (!breathe && !fading &&
+    const bool dual_flipped = alert_dual && (dual_co2 != last_paint_dual_co2);
+    if (!breathe && !fading && !dual_flipped &&
         fabsf(pm_glow - last_paint_pm_glow) < 0.02f &&
         fabsf(alert_co2_shown - last_paint_co2_env) < 0.02f &&
         fabsf(alert_pm_severity - last_paint_pm_sev) < 0.02f &&
@@ -776,25 +798,22 @@ void LedControllerInsight::_processAlerts() {
     last_paint_co2_env = alert_co2_shown;
     last_paint_pm_sev = alert_pm_severity;
     last_paint_co2_sev = alert_co2_severity;
+    last_paint_dual_co2 = dual_co2;
 
     strip_idle = false;
     _applyAlertBrightness();
     pixels.clear();
     const bool pm_fade = !alert_pm_latched && alert_pm_shown > 0.f;
     const bool co2_fade = !alert_co2_latched && alert_co2_shown > 0.f;
-    if (alert_split) {
-        _paintSolid(0, LED_COUNT / 2, pm_c, pm_glow, pm_fade);
+    if (show_co2) {
         if (breathe) {
-            _paintBreathe(LED_COUNT / 2, LED_COUNT, co2_c, alert_co2_shown, now);
+            _paintBreathe(0, LED_COUNT, co2_c, alert_co2_shown,
+                          alert_dual ? dual_in_slot : now);
         } else {
-            _paintSolid(LED_COUNT / 2, LED_COUNT, co2_c, alert_co2_shown, co2_fade);
+            _paintSolid(0, LED_COUNT, co2_c, alert_co2_shown, co2_fade);
         }
-    } else if (alert_pm_shown > alert_co2_shown) {
-        _paintSolid(0, LED_COUNT, pm_c, pm_glow, pm_fade);
-    } else if (breathe) {
-        _paintBreathe(0, LED_COUNT, co2_c, alert_co2_shown, now);
     } else {
-        _paintSolid(0, LED_COUNT, co2_c, alert_co2_shown, co2_fade);
+        _paintSolid(0, LED_COUNT, pm_c, pm_glow, pm_fade);
     }
     pixels.show();
 }

@@ -474,7 +474,7 @@ const char INTL_LEDS_ON[] PROGMEM = "Turn LEDs on";
 #define INTL_LEDS_MODE_ALWAYS "Always on"
 #define INTL_LEDS_MODE_ALWAYS_HINT "Rainbow segments for all sensors. Night schedule still applies."
 #define INTL_LEDS_MODE_ALERTS "Alerts"
-#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: left PM, right CO2. Stays on at night."
+#define INTL_LEDS_MODE_ALERTS_HINT "Lights only when air or CO2 is high, amber to red. CO2 pulses; Urban PM is a steady glow. Both: the whole bar takes turns, 4 s each. Stays on at night."
 const char INTL_LEDS_OFF_HOUR[] PROGMEM = "Turn off at (local hour)";
 const char INTL_LEDS_ON_HOUR[] PROGMEM = "Turn back on at (local hour)";
 const char INTL_LEDS_SCHEDULE_HINT[] PROGMEM = "Whole hours, local device time (0 = midnight, 23 = 11 PM). LEDs dim for about 2 hours before off. Set both to the same hour to keep LEDs on overnight.";
