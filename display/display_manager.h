@@ -38,6 +38,10 @@ public:
     void setup();
     void process(button_pressed_t &btn_press);
     void setScreen(ScreenPage pageID);
+    bool isPainting() const;
+    /** Try to hold the e-paper mutex for a NeoPixel update. False = panel is transferring. */
+    bool tryLockForLedUpdate();
+    void unlockForLedUpdate();
     void setRobonomicsAddress(const char *address) { robonomics_address = String(address);};
     /** Request a full e-paper refresh on the next display cycle. */
     void requestEpdFullRefresh();

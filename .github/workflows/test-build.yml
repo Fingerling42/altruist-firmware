@@ -19,6 +19,8 @@ jobs:
         run: bash tests/bme680/run.sh
       - name: Host tests for I2S noise acquisition (#195)
         run: bash tests/i2s_noise/run.sh
+      - name: Host tests for proto HTTPS ingest host matching (#201)
+        run: bash tests/proto_tls/run.sh
 
   stable-release:
     if: github.ref_name == 'esp32'

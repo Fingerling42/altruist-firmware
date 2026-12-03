@@ -1,6 +1,7 @@
 #ifdef ALTRUIST_INSIGHT
 
 #include "leds_controller_insight.h"
+#include <math.h>
 #include <string.h>
 #include "../utils.h"
 #include "../config_manager/config_helpers.h"
@@ -17,29 +18,40 @@ static uint32_t scaleColor(uint32_t color, uint8_t percent) {
     return ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;
 }
 
+static uint32_t scaleColorF(uint32_t color, float mul) {
+    if (mul <= 0.f) return 0;
+    if (mul >= 1.f) return color;
+    uint8_t r = (color >> 16) & 0xFF;
+    uint8_t g = (color >> 8) & 0xFF;
+    uint8_t b = color & 0xFF;
+    uint16_t r2 = (uint16_t)((float)r * mul + 0.5f);
+    uint16_t g2 = (uint16_t)((float)g * mul + 0.5f);
+    uint16_t b2 = (uint16_t)((float)b * mul + 0.5f);
+    if (r2 > 255) r2 = 255;
+    if (g2 > 255) g2 = 255;
+    if (b2 > 255) b2 = 255;
+    // Keep G/R so amber does not collapse to red at low PWM (WS2812 green falls off first).
+    if (r > 0 && g > 0 && r2 > 0) {
+        const uint16_t g_keep = (uint16_t)((r2 * (uint16_t)g + (uint16_t)(r / 2)) / r);
+        if (g2 < g_keep) {
+            g2 = g_keep > 255 ? 255 : g_keep;
+        }
+    }
+    return ((uint32_t)r2 << 16) | ((uint32_t)g2 << 8) | (uint32_t)b2;
+}
+
 
 void LedControllerInsight::init() {
-    if (LED_PIN != -1 && cfg::leds_on) {
-        pixels.begin();
-        pixels.clear();
-        uint8_t brightness;
-        // Scale user setting to 30% max: if user sets 50%, actual brightness is 15% (50% of 30%)
-        uint8_t scaled_brightness = (cfg::leds_brightness * 30) / 100;
-        if (scaled_brightness > 100) scaled_brightness = 100;
-        if (scaled_brightness * 255 / 100 < 0) {
-            brightness = 0;
-        } else if (scaled_brightness * 255 / 100 > 255) {
-            brightness = 255;
-        } else {
-            brightness = scaled_brightness * 255 / 100;
-        }
-        pixels.setBrightness(brightness);
-        pixels.show();
-        debug_outln_info(F("Setup leds on pin "), LED_PIN);
-    } else {
+    if (LED_PIN == -1) {
         debug_outln_info(F("Will not setup leds on pin "), LED_PIN);
+        return;
     }
-    last_refresh_time = millis() - REFRESH_INTERVAL; 
+    pixels.begin();
+    pixels.clear();
+    pixels.show();
+    strip_idle = true;
+    debug_outln_info(F("Setup leds on pin "), LED_PIN);
+    last_refresh_time = millis() - REFRESH_INTERVAL;
 }
 
 void LedControllerInsight::scheduleNextLedRefresh(unsigned long delay_ms) {
@@ -53,22 +65,101 @@ void LedControllerInsight::scheduleNextLedRefresh(unsigned long delay_ms) {
     last_refresh_time = now + delay_ms - REFRESH_INTERVAL - 1UL;
 }
 
+void LedControllerInsight::_clearStripIdle() {
+    if (strip_idle) {
+        return;
+    }
+    pixels.clear();
+    pixels.show();
+    strip_idle = true;
+}
+
+bool LedControllerInsight::wantsHighRateLedTicks() const {
+    if (sleep_mode || loading_lights || cfg::leds_mode == LEDS_MODE_OFF) {
+        return false;
+    }
+    if (cfg::leds_mode != LEDS_MODE_ALERTS) {
+        return false;
+    }
+    return alert_co2_latched && alert_co2_shown >= 0.82f;
+}
+
+void LedControllerInsight::_fadeLoadingBar(float from, float to) {
+    _applyAlertBrightness();
+    const uint32_t color = pixels.Color(255, 240, 224);
+    constexpr unsigned kSteps = 16;
+    constexpr unsigned kStepMs = 80;
+    for (unsigned i = 0; i <= kSteps; i++) {
+        const float t = (float)i / (float)kSteps;
+        const float s = 0.5f - 0.5f * cosf(3.14159265f * t);
+        const float env = from + (to - from) * s;
+        if (env <= 0.02f) {
+            pixels.clear();
+        } else {
+            _setAllPixels(scaleColorF(color, 0.44f * env));
+        }
+        pixels.show();
+        delay(kStepMs);
+        yield();
+    }
+}
+
+void LedControllerInsight::setLoadingLights(bool on) {
+    if (LED_PIN == -1) {
+        return;
+    }
+    if (on) {
+        if (sleep_mode || cfg::leds_mode == LEDS_MODE_OFF) {
+            return;
+        }
+        if (loading_lights) {
+            return;
+        }
+        loading_lights = true;
+        _fadeLoadingBar(0.f, 1.f);
+        strip_idle = false;
+        return;
+    }
+    if (!loading_lights) {
+        return;
+    }
+    _fadeLoadingBar(1.f, 0.f);
+    loading_lights = false;
+    strip_idle = true;
+}
+
 void LedControllerInsight::process() {
-    if (LED_PIN == -1 || !cfg::leds_on) {
+    if (LED_PIN == -1) {
         return;
     }
-    if (sleep_mode) {
-        pixels.clear();
-        pixels.show();
+    if (loading_lights) {
         return;
     }
-    
-    // Check if it's night time - if so, turn off LEDs completely
+    if (sleep_mode || cfg::leds_mode == LEDS_MODE_OFF) {
+        alert_mode_seen = 255;
+        _clearStripIdle();
+        return;
+    }
+
+    if (cfg::leds_mode == LEDS_MODE_ALERTS) {
+        _processAlerts();
+        return;
+    }
+
+    alert_mode_seen = (uint8_t)cfg::leds_mode;
+
+    if (!cfg::leds_on) {
+        _clearStripIdle();
+        return;
+    }
+
+    // Always-on rainbow: night schedule still turns the strip off.
     if (_isNightTime()) {
-        pixels.clear();
-        pixels.show();
+        _clearStripIdle();
         return;
     }
+
+    strip_idle = false;
     
     if (msSince(last_refresh_time) > REFRESH_INTERVAL) {
         static unsigned long mutex_diag_window_start_ms = 0;
@@ -381,13 +472,331 @@ void LedControllerInsight::process() {
 
 void LedControllerInsight::setSleepMode(bool enabled) {
     sleep_mode = enabled;
-    if (LED_PIN == -1 || !cfg::leds_on) {
+    if (LED_PIN == -1) {
         return;
     }
     if (sleep_mode) {
+        loading_lights = false;
         pixels.clear();
         pixels.show();
+        strip_idle = true;
+        alert_mode_seen = 255;
     }
+}
+
+namespace {
+constexpr float kAlertCo2OnPpm = 1000.f;
+constexpr float kAlertCo2OffPpm = 980.f;
+constexpr float kAlertCo2RedPpm = 2000.f;
+constexpr float kAlertPm25On = 30.f;
+constexpr float kAlertPm25Off = 25.f;
+constexpr float kAlertPm25Red = 110.f;
+constexpr float kAlertPm10On = 50.f;
+constexpr float kAlertPm10Off = 40.f;
+constexpr float kAlertPm10Red = 250.f;
+constexpr unsigned long kAlertFrameMs = 100UL;
+constexpr unsigned long kAlertSampleMs = 1000UL;
+constexpr float kAlertSlewTauUpS = 6.5f;
+constexpr float kAlertSlewTauDownS = 14.f;
+constexpr float kAlertColorTauS = 7.f;
+constexpr float kBreathePeriodMs = 4000.f;
+
+float clampf(float v, float lo, float hi) {
+    if (v < lo) return lo;
+    if (v > hi) return hi;
+    return v;
+}
+
+float severityFromRange(float value, float start, float red) {
+    if (red <= start) return 0.f;
+    return clampf((value - start) / (red - start), 0.f, 1.f);
+}
+
+float slewToward(float current, float target, float dt, float tau) {
+    float k = 1.f - expf(-dt / tau);
+    k = clampf(k, 0.f, 1.f);
+    return current + (target - current) * k;
+}
+
+/** One inhale (38%) then a longer cosine exhale. phase 0..1 → 0..1..0. */
+float breatheShape(float phase) {
+    phase = clampf(phase, 0.f, 1.f);
+    constexpr float kRise = 0.38f;
+    if (phase < kRise) {
+        const float t = phase / kRise;
+        return 0.5f - 0.5f * cosf(3.14159265f * t);
+    }
+    const float t = (phase - kRise) / (1.f - kRise);
+    return 0.5f + 0.5f * cosf(3.14159265f * t);
+}
+} // namespace
+
+void LedControllerInsight::_applyAlertBrightness() {
+    uint8_t scaled_brightness = (cfg::leds_brightness * 30) / 100;
+    if (scaled_brightness > 100) {
+        scaled_brightness = 100;
+    }
+    uint16_t brightness = (uint16_t)scaled_brightness * 255 / 100;
+    if (brightness > 255) {
+        brightness = 255;
+    }
+    const uint8_t next = (uint8_t)brightness;
+    if (next != current_time_brightness) {
+        pixels.setBrightness(next);
+        current_time_brightness = next;
+    }
+}
+
+uint32_t LedControllerInsight::_alertColor(float severity) {
+    const float s = clampf(severity, 0.f, 1.f);
+    // Start amber, not lime: WS2812 green is much brighter than red at the same PWM.
+    const uint8_t g = (uint8_t)(140.f * (1.f - s) + 0.5f);
+    return pixels.Color(255, g, 0);
+}
+
+void LedControllerInsight::_paintSolid(uint8_t from, uint8_t to_ex, uint32_t color, float envelope,
+                                       bool fade_keep_hue) {
+    if (from >= to_ex || from >= LED_COUNT) {
+        return;
+    }
+    if (to_ex > LED_COUNT) {
+        to_ex = LED_COUNT;
+    }
+    const float env = clampf(envelope, 0.f, 1.f);
+    if (fade_keep_hue) {
+        // Dim PWM turns amber into red on WS2812. Shrink the bar, keep the same yellow.
+        const uint8_t count = (uint8_t)(to_ex - from);
+        uint8_t lit = (uint8_t)((float)count * env + 0.5f);
+        if (lit == 0) {
+            return;
+        }
+        if (lit > count) {
+            lit = count;
+        }
+        const uint8_t pad = (uint8_t)((count - lit) / 2);
+        const uint32_t c = scaleColorF(color, 0.72f);
+        const uint8_t start = (uint8_t)(from + pad);
+        const uint8_t stop = (uint8_t)(start + lit);
+        for (uint8_t i = start; i < stop && i < to_ex; i++) {
+            pixels.setPixelColor(i, c);
+        }
+        return;
+    }
+    const uint32_t c = scaleColorF(color, 0.72f * env);
+    for (uint8_t i = from; i < to_ex; i++) {
+        pixels.setPixelColor(i, c);
+    }
+}
+
+void LedControllerInsight::_paintBreathe(uint8_t from, uint8_t to_ex, uint32_t color,
+                                        float envelope, unsigned long now) {
+    if (from >= to_ex || from >= LED_COUNT) {
+        return;
+    }
+    if (to_ex > LED_COUNT) {
+        to_ex = LED_COUNT;
+    }
+    const float env = clampf(envelope, 0.f, 1.f);
+    const float phase = fmodf((float)(now % (unsigned long)kBreathePeriodMs), kBreathePeriodMs) / kBreathePeriodMs;
+    // Wide dim↔full: a high floor reads as a static bar on WS2812 (gamma).
+    const float bri = env * (0.12f + 0.88f * breatheShape(phase));
+    const uint32_t c = scaleColorF(color, bri);
+    for (uint8_t i = from; i < to_ex; i++) {
+        pixels.setPixelColor(i, c);
+    }
+}
+
+void LedControllerInsight::_sampleAlerts() {
+    if (!xSemaphoreTake(mutex, 0)) {
+        return;
+    }
+
+    float co2 = -1.f;
+    if (sensors_data.containsKey("SCD4x") && sensors_data["SCD4x"].containsKey("co2")) {
+        co2 = sensors_data["SCD4x"]["co2"]["value"].as<float>();
+    }
+
+    bool urban_ok = false;
+    float pm10 = -1.f;
+    float pm25 = -1.f;
+    if (!cfg::standalone) {
+        uint32_t last_ok_ms = 0;
+        if (sensors_data.containsKey("service_data")) {
+            JsonObjectConst service = sensors_data["service_data"].as<JsonObjectConst>();
+            if (!service.isNull() && service.containsKey("urban_last_ok_ms")) {
+                last_ok_ms = service["urban_last_ok_ms"].as<uint32_t>();
+            }
+        }
+        const uint32_t now_ms = (uint32_t)millis();
+        if (last_ok_ms != 0 && last_ok_ms <= now_ms &&
+            (uint32_t)(now_ms - last_ok_ms) <= URBAN_OFFLINE_AFTER_MS) {
+            urban_ok = true;
+        }
+        if (urban_ok && sensors_data.containsKey(ATRUIST_URBAN_SENSOR)) {
+            JsonObjectConst urban = sensors_data[ATRUIST_URBAN_SENSOR].as<JsonObjectConst>();
+            if (!urban.isNull()) {
+                if (urban.containsKey("SDS_P1")) {
+                    pm10 = urban["SDS_P1"]["value"].as<float>();
+                }
+                if (urban.containsKey("SDS_P2")) {
+                    pm25 = urban["SDS_P2"]["value"].as<float>();
+                }
+            }
+        }
+    }
+    xSemaphoreGive(mutex);
+
+    if (co2 >= 0.f) {
+        if (!alert_co2_latched) {
+            alert_co2_latched = (co2 >= kAlertCo2OnPpm);
+        } else {
+            alert_co2_latched = (co2 >= kAlertCo2OffPpm);
+        }
+        if (alert_co2_latched) {
+            const float t = severityFromRange(co2, kAlertCo2OnPpm, kAlertCo2RedPpm);
+            if (t > alert_co2_severity_target) {
+                alert_co2_severity_target = t;
+            }
+        }
+    } else {
+        alert_co2_latched = false;
+    }
+
+    if (cfg::standalone || !urban_ok || (pm10 < 0.f && pm25 < 0.f)) {
+        alert_pm_latched = false;
+    } else {
+        bool on = false;
+        bool hold = false;
+        if (pm25 >= 0.f) {
+            on = on || (pm25 >= kAlertPm25On);
+            hold = hold || (pm25 >= kAlertPm25Off);
+        }
+        if (pm10 >= 0.f) {
+            on = on || (pm10 >= kAlertPm10On);
+            hold = hold || (pm10 >= kAlertPm10Off);
+        }
+        if (!alert_pm_latched) {
+            alert_pm_latched = on;
+        } else {
+            alert_pm_latched = hold;
+        }
+        if (alert_pm_latched) {
+            const float s25 = (pm25 >= 0.f) ? severityFromRange(pm25, kAlertPm25On, kAlertPm25Red) : 0.f;
+            const float s10 = (pm10 >= 0.f) ? severityFromRange(pm10, kAlertPm10On, kAlertPm10Red) : 0.f;
+            alert_pm_severity_target = (s25 > s10) ? s25 : s10;
+        }
+    }
+}
+
+void LedControllerInsight::_processAlerts() {
+    const unsigned long now = millis();
+    if (alert_mode_seen != LEDS_MODE_ALERTS) {
+        alert_snap_envelopes = (alert_mode_seen == LEDS_MODE_ALWAYS);
+        alert_mode_seen = LEDS_MODE_ALERTS;
+    }
+    if (alert_last_sample_ms == 0 || msSince(alert_last_sample_ms) >= kAlertSampleMs) {
+        _sampleAlerts();
+        alert_last_sample_ms = now;
+    }
+    if (alert_last_frame_ms != 0 && msSince(alert_last_frame_ms) < kAlertFrameMs) {
+        return;
+    }
+    const float dt = (alert_last_frame_ms == 0)
+                         ? 0.04f
+                         : clampf((float)msSince(alert_last_frame_ms) / 1000.f, 0.02f, 0.2f);
+    alert_last_frame_ms = now;
+
+    if (alert_snap_envelopes) {
+        alert_pm_shown = alert_pm_latched ? 1.f : 0.f;
+        alert_co2_shown = alert_co2_latched ? 1.f : 0.f;
+        alert_pm_severity = alert_pm_severity_target;
+        alert_co2_severity = alert_co2_severity_target;
+        alert_snap_envelopes = false;
+    }
+
+    const float pm_target = alert_pm_latched ? 1.f : 0.f;
+    const float co2_target = alert_co2_latched ? 1.f : 0.f;
+    if (pm_target > 0.f && alert_pm_shown < 0.03f) {
+        alert_pm_severity = alert_pm_severity_target;
+    }
+    if (co2_target > 0.f && alert_co2_shown < 0.03f) {
+        alert_co2_severity = alert_co2_severity_target;
+        // Skip the near-black PWM band where amber looks red, then snaps yellow.
+        alert_co2_shown = 0.28f;
+    }
+    alert_pm_shown = slewToward(alert_pm_shown, pm_target, dt,
+                                pm_target > alert_pm_shown ? kAlertSlewTauUpS : kAlertSlewTauDownS);
+    alert_co2_shown = slewToward(alert_co2_shown, co2_target, dt,
+                                 co2_target > alert_co2_shown ? kAlertSlewTauUpS : kAlertSlewTauDownS);
+    if (alert_pm_latched) {
+        alert_pm_severity = slewToward(alert_pm_severity, alert_pm_severity_target, dt, kAlertColorTauS);
+    }
+    if (alert_co2_latched) {
+        alert_co2_severity = slewToward(alert_co2_severity, alert_co2_severity_target, dt, kAlertColorTauS);
+    }
+    if (alert_pm_shown < 0.08f && pm_target == 0.f) {
+        alert_pm_shown = 0.f;
+        alert_pm_severity = 0.f;
+        alert_pm_severity_target = 0.f;
+    }
+    if (alert_co2_shown < 0.08f && co2_target == 0.f) {
+        alert_co2_shown = 0.f;
+        alert_co2_severity = 0.f;
+        alert_co2_severity_target = 0.f;
+    }
+
+    if (alert_pm_shown <= 0.f && alert_co2_shown <= 0.f) {
+        last_paint_pm_glow = -1.f;
+        last_paint_co2_env = -1.f;
+        _clearStripIdle();
+        return;
+    }
+
+    if (alert_pm_shown > 0.18f && alert_co2_shown > 0.18f) {
+        alert_split = true;
+    } else if (alert_pm_shown <= 0.f || alert_co2_shown <= 0.f) {
+        alert_split = false;
+    }
+    const uint32_t pm_c = _alertColor(alert_pm_severity);
+    const uint32_t co2_c = _alertColor(alert_co2_severity);
+    const float pm_glow = alert_pm_latched
+                              ? alert_pm_shown * (0.40f + 0.60f * alert_pm_severity)
+                              : alert_pm_shown;
+    const bool breathe = alert_co2_latched && alert_co2_shown >= 0.82f;
+    const bool fading = (alert_pm_shown > 0.f && !alert_pm_latched) ||
+                        (alert_co2_shown > 0.f && !alert_co2_latched);
+    if (!breathe && !fading &&
+        fabsf(pm_glow - last_paint_pm_glow) < 0.02f &&
+        fabsf(alert_co2_shown - last_paint_co2_env) < 0.02f &&
+        fabsf(alert_pm_severity - last_paint_pm_sev) < 0.02f &&
+        fabsf(alert_co2_severity - last_paint_co2_sev) < 0.02f) {
+        return;
+    }
+    last_paint_pm_glow = pm_glow;
+    last_paint_co2_env = alert_co2_shown;
+    last_paint_pm_sev = alert_pm_severity;
+    last_paint_co2_sev = alert_co2_severity;
+
+    strip_idle = false;
+    _applyAlertBrightness();
+    pixels.clear();
+    const bool pm_fade = !alert_pm_latched && alert_pm_shown > 0.f;
+    const bool co2_fade = !alert_co2_latched && alert_co2_shown > 0.f;
+    if (alert_split) {
+        _paintSolid(0, LED_COUNT / 2, pm_c, pm_glow, pm_fade);
+        if (breathe) {
+            _paintBreathe(LED_COUNT / 2, LED_COUNT, co2_c, alert_co2_shown, now);
+        } else {
+            _paintSolid(LED_COUNT / 2, LED_COUNT, co2_c, alert_co2_shown, co2_fade);
+        }
+    } else if (alert_pm_shown > alert_co2_shown) {
+        _paintSolid(0, LED_COUNT, pm_c, pm_glow, pm_fade);
+    } else if (breathe) {
+        _paintBreathe(0, LED_COUNT, co2_c, alert_co2_shown, now);
+    } else {
+        _paintSolid(0, LED_COUNT, co2_c, alert_co2_shown, co2_fade);
+    }
+    pixels.show();
 }
 
 void LedControllerInsight::_setAllPixels(uint32_t color) {

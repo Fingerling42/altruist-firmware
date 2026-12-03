@@ -160,6 +160,26 @@ void DisplayManager::setup() {
     }
 }
 
+bool DisplayManager::isPainting() const {
+    return s_epd_draw_depth > 0;
+}
+
+bool DisplayManager::tryLockForLedUpdate() {
+    if (s_epd_draw_depth > 0) {
+        return false;
+    }
+    if (!epd_draw_mutex) {
+        return true;
+    }
+    return xSemaphoreTake(epd_draw_mutex, 0) == pdTRUE;
+}
+
+void DisplayManager::unlockForLedUpdate() {
+    if (epd_draw_mutex) {
+        xSemaphoreGive(epd_draw_mutex);
+    }
+}
+
 void DisplayManager::clearUrbanCache() {
     cached_urban_address = "";
     if (SPIFFS.begin(true)) {
@@ -276,7 +296,8 @@ void DisplayManager::process(button_pressed_t &btn_press) {
             Paint_Clear(WHITE);
             display_sleeping = false;
             // Restore LEDs after wake - do this BEFORE screen update
-            leds_controller_insight.setSleepMode(false);            
+            leds_controller_insight.setSleepMode(false);
+            leds_controller_insight.setLoadingLights(true);
             // Start wake-up loading screen sequence
             // currentScreenID = ScreenPage::LOADING;
             wake_loading_active = true;
@@ -1028,6 +1049,11 @@ draw_complete:
         }
         if (desk_hold_until_epd) {
             next_main_refresh_ms = millis() + deskSlideIntervalMs(desk_graph_slide);
+        }
+        if (currentScreenID != ScreenPage::LOADING &&
+            currentScreenID != ScreenPage::CONNECTING &&
+            !wake_loading_active) {
+            leds_controller_insight.setLoadingLights(false);
         }
     }
 }

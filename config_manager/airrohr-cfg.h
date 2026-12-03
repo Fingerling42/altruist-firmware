@@ -97,6 +97,7 @@ enum ConfigShapeId {
 	Config_timezone_dst,
 	Config_leds_brightness,
 	Config_leds_on,
+	Config_leds_mode,
 	Config_leds_off_hour,
 	Config_leds_on_hour,
 	Config_analytics_night_start_hour,
@@ -207,6 +208,7 @@ static constexpr char CFG_KEY_TIMEZONE[] PROGMEM = "timezone";
 static constexpr char CFG_KEY_TIMEZONE_DST[] PROGMEM = "timezone_dst";
 static constexpr char CFG_KEY_LEDS_BRIGHTNESS[] PROGMEM = "leds_brightness";
 static constexpr char CFG_KEY_LEDS_ON[] PROGMEM = "leds_on";
+static constexpr char CFG_KEY_LEDS_MODE[] PROGMEM = "leds_mode";
 static constexpr char CFG_KEY_LEDS_OFF_HOUR[] PROGMEM = "leds_off_hour";
 static constexpr char CFG_KEY_LEDS_ON_HOUR[] PROGMEM = "leds_on_hour";
 static constexpr char CFG_KEY_ANALYTICS_NIGHT_START_HOUR[] PROGMEM = "analytics_night_start_hour";
@@ -317,6 +319,7 @@ static constexpr ConfigShapeEntry configShape[] PROGMEM = {
 	{ Config_Type_String, sizeof(cfg::timezone_dst)-1, CFG_KEY_TIMEZONE_DST, cfg::timezone_dst },
 	{ Config_Type_UInt, 0, CFG_KEY_LEDS_BRIGHTNESS, &cfg::leds_brightness },
 	{ Config_Type_Bool, 0, CFG_KEY_LEDS_ON, &cfg::leds_on },
+	{ Config_Type_UInt, 0, CFG_KEY_LEDS_MODE, &cfg::leds_mode },
 	{ Config_Type_UInt, 0, CFG_KEY_LEDS_OFF_HOUR, &cfg::leds_off_hour },
 	{ Config_Type_UInt, 0, CFG_KEY_LEDS_ON_HOUR, &cfg::leds_on_hour },
 	{ Config_Type_UInt, 0, CFG_KEY_ANALYTICS_NIGHT_START_HOUR, &cfg::analytics_night_start_hour },

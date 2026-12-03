@@ -3,6 +3,7 @@
 #include "../utils.h"
 #include "helpers/message_formatter.h"
 #include "helpers/proto_envelope.h"
+#include "helpers/proto_tls.h"
 #include "../config_manager/config_helpers.h"
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -697,10 +698,18 @@ void RobonomicsHTTPAPI::POSTRequest(const uint8_t *data, size_t len, const Strin
 	bool began = false;
 	if (target.tls)
 	{
-		// No CA bundle in this firmware; ingest.sensors.social has no HTTP ingest
-		// (port 80 302s to HTTPS). Verify host, skip pinning until a root is shipped.
-		tls.setInsecure();
+		// Default ingest: verify chain + hostname. Custom HTTPS has no CA bundle
+		// yet, so it still skips verification.
 		tls.setHandshakeTimeout(15);
+		if (protoHttpsShouldVerify(target.host.c_str()))
+		{
+			tls.setCACert(PROTO_INGEST_ROOT_CA);
+		}
+		else
+		{
+			debug_outln_info(F("[Map] Proto HTTPS: no CA for custom host, skipping verify"));
+			tls.setInsecure();
+		}
 		String url = F("https://");
 		url += target.host;
 		if (target.port != 443)
