@@ -1227,11 +1227,13 @@ static int8_t read_field_data(uint8_t index, struct bme68x_data *data, struct bm
         {
             data->status |= buff[16] & BME68X_GASM_VALID_MSK;
             data->status |= buff[16] & BME68X_HEAT_STAB_MSK;
+            data->gas_range = gas_range_h;
         }
         else
         {
             data->status |= buff[14] & BME68X_GASM_VALID_MSK;
             data->status |= buff[14] & BME68X_HEAT_STAB_MSK;
+            data->gas_range = gas_range_l;
         }
 
         if ((data->status & BME68X_NEW_DATA_MSK) && (rslt == BME68X_OK))
@@ -1328,11 +1330,13 @@ static int8_t read_all_field_data(struct bme68x_data * const data[], struct bme6
         {
             data[i]->status |= buff[off + 16] & BME68X_GASM_VALID_MSK;
             data[i]->status |= buff[off + 16] & BME68X_HEAT_STAB_MSK;
+            data[i]->gas_range = gas_range_h;
         }
         else
         {
             data[i]->status |= buff[off + 14] & BME68X_GASM_VALID_MSK;
             data[i]->status |= buff[off + 14] & BME68X_HEAT_STAB_MSK;
+            data[i]->gas_range = gas_range_l;
         }
 
         data[i]->idac = set_val[data[i]->gas_index];

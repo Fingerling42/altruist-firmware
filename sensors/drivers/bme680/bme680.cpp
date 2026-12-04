@@ -258,7 +258,7 @@ bool Adafruit_BME680::endReading(void) {
   Serial.println(gas_sensor.calib.t_fine);
 #endif
 
-  struct bme68x_data data;
+  struct bme68x_data data = {};
   uint8_t n_fields;
 
 #if defined(BME680_DEBUG) && defined(ALTRUIST_BUILD_DEBUG)
@@ -281,10 +281,14 @@ bool Adafruit_BME680::endReading(void) {
     return false;
 
   gas_valid = false;
+  gas_status = 0;
+  gas_range = 0;
   if (n_fields) {
     temperature = data.temperature;
     humidity = data.humidity;
     pressure = data.pressure;
+    gas_status = data.status;
+    gas_range = data.gas_range;
 
 #if defined(BME680_DEBUG) && defined(ALTRUIST_BUILD_DEBUG)
     Serial.print(F("data.status 0x"));

@@ -572,6 +572,12 @@ const char INTL_PRESSURE[] PROGMEM = "Давление воздуха";
 const char INTL_GAS_RESISTANCE[] PROGMEM = "Сопротивление газа (сырое)";
 #define INTL_GAS_BASELINE INTL_GAS_BASELINE
 const char INTL_GAS_BASELINE[] PROGMEM = "Базовый уровень газа";
+#define INTL_GAS_STATUS INTL_GAS_STATUS
+const char INTL_GAS_STATUS[] PROGMEM = "BME68x status";
+#define INTL_GAS_RANGE INTL_GAS_RANGE
+const char INTL_GAS_RANGE[] PROGMEM = "BME68x gas range";
+#define INTL_GAS_VARIANT INTL_GAS_VARIANT
+const char INTL_GAS_VARIANT[] PROGMEM = "BME68x variant";
 #define INTL_VOC_SPIKES_TODAY INTL_VOC_SPIKES_TODAY
 const char INTL_VOC_SPIKES_TODAY[] PROGMEM = "Всплески VOC сегодня";
 #define INTL_VOC_ORGANIC INTL_VOC_ORGANIC
@@ -589,11 +595,11 @@ const char INTL_VOC_INDEX[] PROGMEM = "Уровень VOC";
 #define INTL_VOC_AU INTL_VOC_AU
 const char INTL_VOC_AU[] PROGMEM = "из 100";
 #define INTL_VOC_INDEX_HINT INTL_VOC_INDEX_HINT
-const char INTL_VOC_INDEX_HINT[] PROGMEM = "0 — как обычно у Altruist Insight, 100 — заметно больше органических газов";
+const char INTL_VOC_INDEX_HINT[] PROGMEM = "0 — чистый воздух, 100 — заметно больше органических газов";
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb к чистому воздуху за 5 дней, с компенсацией влажности. Относительно, не лабораторно.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb к часам с открытым окном (низкий CO2) за 5 дней, с компенсацией влажности. Относительно, не лабораторно.";
 const char INTL_RADIATION[] PROGMEM = "Радиация";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";

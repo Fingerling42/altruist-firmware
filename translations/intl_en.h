@@ -569,6 +569,12 @@ const char INTL_PRESSURE[] PROGMEM = "air pressure";
 const char INTL_GAS_RESISTANCE[] PROGMEM = "Gas resistance (raw)";
 #define INTL_GAS_BASELINE INTL_GAS_BASELINE
 const char INTL_GAS_BASELINE[] PROGMEM = "Gas baseline";
+#define INTL_GAS_STATUS INTL_GAS_STATUS
+const char INTL_GAS_STATUS[] PROGMEM = "BME68x status";
+#define INTL_GAS_RANGE INTL_GAS_RANGE
+const char INTL_GAS_RANGE[] PROGMEM = "BME68x gas range";
+#define INTL_GAS_VARIANT INTL_GAS_VARIANT
+const char INTL_GAS_VARIANT[] PROGMEM = "BME68x variant";
 #define INTL_VOC_SPIKES_TODAY INTL_VOC_SPIKES_TODAY
 const char INTL_VOC_SPIKES_TODAY[] PROGMEM = "VOC spikes today";
 #define INTL_VOC_ORGANIC INTL_VOC_ORGANIC
@@ -586,11 +592,11 @@ const char INTL_VOC_INDEX[] PROGMEM = "VOC level";
 #define INTL_VOC_AU INTL_VOC_AU
 const char INTL_VOC_AU[] PROGMEM = "of 100";
 #define INTL_VOC_INDEX_HINT INTL_VOC_INDEX_HINT
-const char INTL_VOC_INDEX_HINT[] PROGMEM = "0 is typical for Altruist Insight, 100 means much more organic gases";
+const char INTL_VOC_INDEX_HINT[] PROGMEM = "0 is clean air, 100 is much more organic gases";
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb vs a 5-day clean-air baseline, humidity-compensated. Relative, not lab TVOC.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb vs aired hours (low CO2) over 5 days, humidity-compensated. Relative, not lab TVOC.";
 const char INTL_RADIATION[] PROGMEM = "Radiation";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";
