@@ -734,6 +734,9 @@ struct bme68x_data
 
     /*! Gas wait period */
     uint8_t gas_wait;
+
+    /*! ADC gas range (0–15) used for this field */
+    uint8_t gas_range;
 #ifndef BME68X_USE_FPU
 
     /*! Temperature in degree celsius x100 */

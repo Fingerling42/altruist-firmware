@@ -1301,6 +1301,15 @@
 #ifndef INTL_GAS_BASELINE
 #define INTL_GAS_BASELINE "Gas baseline (Ohm)"
 #endif
+#ifndef INTL_GAS_STATUS
+#define INTL_GAS_STATUS "BME68x status"
+#endif
+#ifndef INTL_GAS_RANGE
+#define INTL_GAS_RANGE "BME68x gas range"
+#endif
+#ifndef INTL_GAS_VARIANT
+#define INTL_GAS_VARIANT "BME68x variant"
+#endif
 #ifndef INTL_VOC_SPIKES_TODAY
 #define INTL_VOC_SPIKES_TODAY "VOC spikes today"
 #endif
@@ -1326,13 +1335,13 @@
 #define INTL_VOC_AU "of 100"
 #endif
 #ifndef INTL_VOC_INDEX_HINT
-#define INTL_VOC_INDEX_HINT "0 is typical for Altruist Insight, 100 means much more organic gases"
+#define INTL_VOC_INDEX_HINT "0 is clean air, 100 is much more organic gases"
 #endif
 #ifndef INTL_VOC_PPB
 #define INTL_VOC_PPB "VOC"
 #endif
 #ifndef INTL_VOC_PPB_HINT
-#define INTL_VOC_PPB_HINT "0–10000 ppb vs a 5-day clean-air baseline, humidity-compensated. Relative, not lab TVOC."
+#define INTL_VOC_PPB_HINT "0–10000 ppb vs aired hours (low CO2) over 5 days, humidity-compensated. Relative, not lab TVOC."
 #endif
 #ifndef INTL_DISP_VOC_LEVEL
 #define INTL_DISP_VOC_LEVEL "level"

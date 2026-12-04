@@ -47,6 +47,11 @@ public:
   uint32_t gas_resistance;
   /** True only when this reading has both gas-valid and heater-stable flags. */
   bool gas_valid = false;
+  /** Last field status (NEW_DATA | GASM_VALID | HEAT_STAB). */
+  uint8_t gas_status = 0;
+  /** ADC gas range 0–15 from the last field. */
+  uint8_t gas_range = 0;
+  uint32_t gasVariantId() const { return gas_sensor.variant_id; }
 
 private:
   uint8_t _i2c_num;

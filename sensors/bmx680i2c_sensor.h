@@ -33,6 +33,9 @@ private:
     float last_pressure_value = 0.0f;
     float last_humidity_value = 0.0f;
     uint32_t last_gas_resistance_value = 0;
+    uint8_t last_gas_status = 0;
+    uint8_t last_gas_range = 0;
+    uint32_t last_gas_variant_id = 0;
     float gas_baseline_ohm = 0.0f;
     uint8_t gas_baseline_samples = 0;
     uint16_t voc_spikes_today = 0;
@@ -57,6 +60,8 @@ private:
     uint32_t abc_slot_hour[kAbcHours] = {}; // unix hour for each slot; 0 = empty
     uint32_t abc_cur_hour = 0;
     uint32_t abc_cur_max = 0;
+    bool abc_cur_fresh = false; // this hour had low CO2 (aired)
+    bool abc_live_fresh = false; // CO2 currently under the aired threshold
     float abc_r_clean = 0.0f;
     float abc_r_session = 0.0f; // post-skip max R, only while 5-day ABC is not primed
     float voc_ppb_f = 0.0f;
@@ -65,15 +70,16 @@ private:
     bool abc_from_file = false; // 5-day baseline loaded (ABC3 or migrated ABC2)
     uint8_t abc_boot_skip = 6; // ~30 min after boot: do not raise ABC yet
 
-    void updateVocSpikeDetector();
+    void updateVocSpikeDetector(bool fresh_air);
     float abcAbsHumidity(float t_c, float rh) const;
     float abcCompensate(float r_ohm, float t_c, float rh) const;
-    void abcNoteSample(float r_comp, bool cooling, bool allow_baseline);
+    void abcNoteSample(float r_comp, bool cooling, bool allow_baseline, bool fresh_air);
+    void abcApplyLiveBaseline(uint32_t r, bool fresh_air);
     void abcClearRing();
     void abcRefreshClean();
     bool abcPrimed() const;
     uint16_t abcToPpb(float r_comp, float r_clean) const;
-    void applyVocFromAbc(float r_comp, bool cooling);
+    void applyVocFromAbc(float r_comp, bool cooling, bool fresh_air);
     void loadVocDay();
     void persistVocDay();
     void loadVocAbc();
