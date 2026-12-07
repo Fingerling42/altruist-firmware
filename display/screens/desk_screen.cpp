@@ -1574,7 +1574,7 @@ static void deskVocTwoLayer(analytics_last_hours_t &s) {
 		if (!s.has[i]) {
 			continue;
 		}
-		if (s.minv[i] <= 5.f && s.avg[i] > 50.f) {
+		if (s.minv[i] <= 0.f && s.avg[i] > 50.f) {
 			s.minv[i] = s.avg[i];
 		}
 		if (s.minv[i] > s.avg[i]) {

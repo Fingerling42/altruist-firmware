@@ -224,8 +224,6 @@ const char INTL_NEO6M[] PROGMEM = "GPS (NEO 6M)";
 #define INTL_RWS_OWNER INTL_RWS_OWNER
 const char INTL_RWS_OWNER[] PROGMEM = "Адрес владельца подписки (legacy)";
 #define INTL_RWS_OWNER_HINT "Старая схема: RWS-подписка для datalog и шифрования. Не ключ устройства и не master seed (//0, //1)."
-#define INTL_NODE_ID INTL_NODE_ID
-const char INTL_NODE_ID[] PROGMEM = "ID узла CPS (0 = не задан)";
 #define INTL_GROUP_MENU "Группа устройств (RWS)"
 #define INTL_GROUP_INTRO "Выберите режим участия в Robonomics Web Services (owner и on-chain список устройств)."
 #define INTL_GROUP_MODE_TITLE "Режим работы"
@@ -572,6 +570,8 @@ const char INTL_PRESSURE[] PROGMEM = "Давление воздуха";
 const char INTL_GAS_RESISTANCE[] PROGMEM = "Сопротивление газа (сырое)";
 #define INTL_GAS_BASELINE INTL_GAS_BASELINE
 const char INTL_GAS_BASELINE[] PROGMEM = "Базовый уровень газа";
+#define INTL_GAS_RCLEAN INTL_GAS_RCLEAN
+const char INTL_GAS_RCLEAN[] PROGMEM = "VOC R clean";
 #define INTL_GAS_STATUS INTL_GAS_STATUS
 const char INTL_GAS_STATUS[] PROGMEM = "BME68x status";
 #define INTL_GAS_RANGE INTL_GAS_RANGE
@@ -595,11 +595,11 @@ const char INTL_VOC_INDEX[] PROGMEM = "Уровень VOC";
 #define INTL_VOC_AU INTL_VOC_AU
 const char INTL_VOC_AU[] PROGMEM = "из 100";
 #define INTL_VOC_INDEX_HINT INTL_VOC_INDEX_HINT
-const char INTL_VOC_INDEX_HINT[] PROGMEM = "0 — чистый воздух, 100 — заметно больше органических газов";
+const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 — чистый воздух, 100 — заметно больше органических газов";
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb к часам с открытым окном (низкий CO2) за 5 дней, с компенсацией влажности. Относительно, не лабораторно.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb к пику базы за 48 ч, с компенсацией влажности. Относительно, не лабораторно.";
 const char INTL_RADIATION[] PROGMEM = "Радиация";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";

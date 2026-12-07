@@ -1256,9 +1256,6 @@
 #ifndef INTL_RWS_OWNER_HINT
 #define INTL_RWS_OWNER_HINT "Legacy RWS subscription for datalog and encryption. Not the device key and not the master seed (//0, //1)."
 #endif
-#ifndef INTL_NODE_ID
-#define INTL_NODE_ID "CPS node ID (0 = not set)"
-#endif
 #ifndef INTL_PRESSURE_CORRECTION
 #define INTL_PRESSURE_CORRECTION "Pressure correction in hPa"
 #endif
@@ -1301,6 +1298,9 @@
 #ifndef INTL_GAS_BASELINE
 #define INTL_GAS_BASELINE "Gas baseline (Ohm)"
 #endif
+#ifndef INTL_GAS_RCLEAN
+#define INTL_GAS_RCLEAN "VOC R clean"
+#endif
 #ifndef INTL_GAS_STATUS
 #define INTL_GAS_STATUS "BME68x status"
 #endif
@@ -1335,13 +1335,13 @@
 #define INTL_VOC_AU "of 100"
 #endif
 #ifndef INTL_VOC_INDEX_HINT
-#define INTL_VOC_INDEX_HINT "0 is clean air, 100 is much more organic gases"
+#define INTL_VOC_INDEX_HINT "1 is clean air, 100 is much more organic gases"
 #endif
 #ifndef INTL_VOC_PPB
 #define INTL_VOC_PPB "VOC"
 #endif
 #ifndef INTL_VOC_PPB_HINT
-#define INTL_VOC_PPB_HINT "0–10000 ppb vs aired hours (low CO2) over 5 days, humidity-compensated. Relative, not lab TVOC."
+#define INTL_VOC_PPB_HINT "0–10000 ppb vs 48h peak humidity-compensated baseline. Relative, not lab TVOC."
 #endif
 #ifndef INTL_DISP_VOC_LEVEL
 #define INTL_DISP_VOC_LEVEL "level"

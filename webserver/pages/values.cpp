@@ -54,7 +54,8 @@ void render_sensor_section(
 	for (JsonPair measurement : sensorData) {
 		String type = measurement.key().c_str();
 		if (type == "voc_level" || type == "voc_index" || type == "voc_ppb_raw" ||
-		    type == "gas_status" || type == "gas_range" || type == "gas_variant_id") {
+		    type == "gas_status" || type == "gas_range" || type == "gas_variant_id" ||
+		    type == "gas_r_clean") {
 			continue;
 		}
 		JsonObject measurementData = measurement.value().as<JsonObject>();

@@ -27,7 +27,6 @@ enum ProtoDest {
 };
 
 struct ProtoSample {
-	uint64_t node_id;      /* Meta.node_id: CPS node filter, 0 = omit/default */
 	uint64_t timestamp_ms; /* Meta.timestamp: unix ms, signed inside Message */
 	int insight;           /* 1 = device.v1.Insight, 0 = device.v1.Urban */
 

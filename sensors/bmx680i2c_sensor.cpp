@@ -17,7 +17,7 @@
 
 #define RH_PER_DEG_C           2.0f    // %RH на °C
 
-/** Hours with CO2 below this can raise the VOC clean-air baseline. */
+/** Logged as fresh (CO2); ABC peak is 48 h max R, not this gate. */
 static constexpr float kAbcFreshCo2Ppm = 950.f;
 
 BME680Sensor::BME680Sensor(unsigned long sending_timeout)
@@ -257,6 +257,7 @@ void BME680Sensor::_fetch(JsonDocument &data) {
     addValueToJSON(data, F("voc_level"), (int)voc_level, INTL_VOC_ORGANIC, F(""));
     addValueToJSON(data, F("voc_spikes_today"), voc_spikes_today, INTL_VOC_SPIKES_TODAY, F(""));
     addValueToJSON(data, F("gas_resistance"), last_gas_resistance_value, INTL_GAS_RESISTANCE, F("Ohm"));
+    addValueToJSON(data, F("gas_r_clean"), (uint32_t)(abc_r_clean + 0.5f), INTL_GAS_RCLEAN, F("Ohm"));
     addValueToJSON(data, F("gas_baseline"), (uint32_t)(gas_baseline_ohm + 0.5f), INTL_GAS_BASELINE, F("Ohm"));
     addValueToJSON(data, F("gas_status"), last_gas_status, INTL_GAS_STATUS, F(""));
     addValueToJSON(data, F("gas_range"), last_gas_range, INTL_GAS_RANGE, F(""));
@@ -266,8 +267,9 @@ void BME680Sensor::_fetch(JsonDocument &data) {
 }
 
 void BME680Sensor::updateVocSpikeDetector(bool fresh_air) {
+    (void)fresh_air;
     // Spikes (#172): sudden drop vs the short rolling baseline, not ppm.
-    // ppb: ABC vs 5-day max gas resistance (cleanest air).
+    // ppb: ABC vs 48 h peak compensated R.
     // Ignore drops while the package is cooling — MOX resistance follows T/H.
     // Spike count is local calendar day (until 00:00), persisted on SPIFFS.
     static constexpr uint8_t kWarmupSamples = 2;
@@ -331,12 +333,8 @@ void BME680Sensor::updateVocSpikeDetector(bool fresh_air) {
         }
         abcNoteSample(r_comp, cooling, allow_abc, fresh_air);
         applyVocFromAbc(r_comp, cooling, fresh_air);
-        if (allow_abc) {
-            if (fresh_air) {
-                abc_r_session = r_comp;
-            } else if (r_comp > abc_r_session) {
-                abc_r_session = r_comp;
-            }
+        if (allow_abc && r_comp > abc_r_session) {
+            abc_r_session = r_comp;
         }
         if (voc_ppb == 0 && (gas_baseline_samples < kWarmupSamples || !abcPrimed())) {
             voc_level = -1;
@@ -404,12 +402,8 @@ void BME680Sensor::updateVocSpikeDetector(bool fresh_air) {
     }
     abcNoteSample(r_comp, cooling, allow_abc, fresh_air);
     applyVocFromAbc(r_comp, cooling, fresh_air);
-    if (allow_abc) {
-        if (fresh_air) {
-            abc_r_session = r_comp;
-        } else if (r_comp > abc_r_session) {
-            abc_r_session = r_comp;
-        }
+    if (allow_abc && r_comp > abc_r_session) {
+        abc_r_session = r_comp;
     }
     if (voc_ppb == 0 && !abcPrimed()) {
         voc_level = -1;
@@ -485,26 +479,28 @@ void BME680Sensor::persistVocDay() {
 // like VOC. Compensate with Magnus absolute humidity:
 // R_comp = R * exp(0.03 * AH[g/m³]).
 //
-// Baseline: last aired hour (CO2 < 950 ppm), not the 5-day peak. Occupied
-// hours must not pull R_clean down (that pinned voc_index at 0). CO2 never
-// sets the displayed VOC: a 400–860 ppm room must still move when R drops.
-// Opening a window may lower a stale peak once. Persist /voc_abc.bin.
+// Baseline: max compensated R over the last 48 h (cleanest hour). Occupied
+// hours have lower R and do not win. The current hour is excluded, so a
+// window does not snap live ppb; that hour can become the peak only after
+// it completes. No freeze while ppb > floor — that locked a stale peak.
+// Persist /voc_abc.bin.
 //
 // Scale: 0–10000 ppb, Good <250 / Elevated 250–2000 / High ≥2000.
 // Relative MOS equivalent, not lab TVOC. Logarithmic:
 //   ppb = kAbcLnGain * ln(R_clean / R_comp).
 // First ~30 min after boot does not raise the baseline.
-// ABC3: unix hour per slot + checksum; load/save never formats SPIFFS.
-// ABC2 (no per-slot hours / checksum) is migrated once on load.
-static constexpr uint32_t kAbcMagic = 0x33434241u; // "ABC3"
-static constexpr uint32_t kAbcMagic2 = 0x32434241u; // "ABC2"
+// ABC4: unix hour per slot + checksum; load/save never formats SPIFFS.
+// ABC2/ABC3 are not loaded — those baselines mixed the CO2-floor / raise
+// path and would lock a stale R_clean after OTA.
+static constexpr uint32_t kAbcMagic = 0x34434241u; // "ABC4"
 static constexpr float kAbcHumSlope = 0.03f;
 static constexpr float kAbcLnGain = 2498.8f; // (250 / ln(1.08)) 
 static constexpr uint16_t kAbcMaxPpb = 10000;
-static constexpr uint16_t kAbcMinPpb = 30; 
+static constexpr uint16_t kAbcMinPpb = 5; 
 static constexpr uint16_t kAbcGoodPpb = 250;
 static constexpr uint16_t kAbcPoorPpb = 2000;
-static constexpr float kAbcSmooth = 0.70f; // was 0.45 
+static constexpr float kAbcSmooth = 0.70f; // was 0.45
+static constexpr uint8_t kAbcCleanWindowHours = 48; 
 
 static bool abcUnixHour(uint32_t *out) {
     if (!out) {
@@ -579,18 +575,16 @@ void BME680Sensor::abcRefreshClean() {
     if (abcUnixHour(&live) && live > 0) {
         now_hour = live;
     }
-    uint32_t best_hour = 0;
     uint32_t best_r = 0;
     for (uint8_t i = 0; i < kAbcHours; i++) {
         if (abc_slot[i] > 0 && abc_slot_hour[i] != now_hour &&
-            abcHourInWindow(abc_slot_hour[i], now_hour, kAbcHours)) {
-            if (abc_slot_hour[i] >= best_hour) {
-                best_hour = abc_slot_hour[i];
+            abcHourInWindow(abc_slot_hour[i], now_hour, kAbcCleanWindowHours)) {
+            if (abc_slot[i] > best_r) {
                 best_r = abc_slot[i];
             }
         }
     }
-    if (best_r == 0 || abc_live_fresh) {
+    if (best_r == 0) {
         return;
     }
     abc_r_clean = (float)best_r;
@@ -616,7 +610,7 @@ void BME680Sensor::abcNoteSample(float r_comp, bool cooling, bool allow_baseline
     uint32_t hour = 0;
     if (!abcUnixHour(&hour)) {
         abcApplyLiveBaseline(r, fresh_air);
-        if (fresh_air) {
+        if (r > abc_cur_max) {
             abc_cur_max = r;
             abc_dirty = true;
         }
@@ -625,12 +619,10 @@ void BME680Sensor::abcNoteSample(float r_comp, bool cooling, bool allow_baseline
     if (abc_cur_hour == 0) {
         abc_cur_hour = hour;
         abc_cur_fresh = fresh_air;
-        if (fresh_air) {
-            abc_cur_max = r;
-        }
+        abc_cur_max = r;
         abc_dirty = true;
     } else if (hour != abc_cur_hour) {
-        if (abc_cur_fresh && abc_cur_max > 0) {
+        if (abc_cur_max > 0) {
             const uint8_t idx = (uint8_t)(abc_cur_hour % kAbcHours);
             abc_slot[idx] = abc_cur_max;
             abc_slot_hour[idx] = abc_cur_hour;
@@ -661,11 +653,13 @@ void BME680Sensor::abcNoteSample(float r_comp, bool cooling, bool allow_baseline
         }
         abc_cur_hour = hour;
         abc_cur_fresh = fresh_air;
-        abc_cur_max = fresh_air ? r : 0;
-        abc_dirty = true;
-    } else if (fresh_air && r > abc_cur_max) {
         abc_cur_max = r;
-        abc_cur_fresh = true;
+        abc_dirty = true;
+    } else if (r > abc_cur_max) {
+        abc_cur_max = r;
+        if (fresh_air) {
+            abc_cur_fresh = true;
+        }
         abc_dirty = true;
     }
     abcRefreshClean();
@@ -673,16 +667,9 @@ void BME680Sensor::abcNoteSample(float r_comp, bool cooling, bool allow_baseline
 }
 
 void BME680Sensor::abcApplyLiveBaseline(uint32_t r, bool fresh_air) {
-    // VOC = ln(R_clean / R). CO2 only: store aired hours, snap a stale peak
-    // once when a window opens. Never assign R_clean = R just because CO2 is
-    // low — that pins VOC at the floor in well-ventilated rooms.
+    // Seed only. Raising to the current sample glued ppb to the floor.
+    // After that, R_clean is the 48 h max of completed hours.
     if (abc_r_clean <= 0.f) {
-        abc_r_clean = (float)r;
-        abc_dirty = true;
-    } else if ((float)r > abc_r_clean) {
-        abc_r_clean = (float)r;
-        abc_dirty = true;
-    } else if (fresh_air && !abc_live_fresh && (float)r < abc_r_clean) {
         abc_r_clean = (float)r;
         abc_dirty = true;
     }
@@ -711,6 +698,7 @@ uint16_t BME680Sensor::abcToPpb(float r_comp, float r_clean) const {
 }
 
 void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
+    (void)fresh_air;
     if (cooling) {
         return;
     }
@@ -728,11 +716,6 @@ void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
         return;
     }
     uint16_t raw = abcToPpb(r_comp, r_ref);
-    // Stuffy room must not read as 0 just because R touched the baseline.
-    if (raw == 0 && !fresh_air && voc_ppb > 0) {
-        voc_ppb_raw = voc_ppb;
-        return;
-    }
     if (raw < kAbcMinPpb) {
         raw = kAbcMinPpb;
     }
@@ -779,57 +762,30 @@ void BME680Sensor::loadVocAbc() {
         f.close();
         return;
     }
-    bool migrated = false;
-    if (magic == kAbcMagic) {
-        const size_t need = 16 + sizeof(abc_slot) + sizeof(abc_slot_hour);
-        uint32_t crc_file = 0;
-        if (f.size() < need ||
-            f.read((uint8_t *)&abc_cur_hour, 4) != 4 ||
-            f.read((uint8_t *)&abc_cur_max, 4) != 4 ||
-            f.read((uint8_t *)abc_slot, sizeof(abc_slot)) != sizeof(abc_slot) ||
-            f.read((uint8_t *)abc_slot_hour, sizeof(abc_slot_hour)) != sizeof(abc_slot_hour) ||
-            f.read((uint8_t *)&crc_file, 4) != 4) {
-            abcClearRing();
-            f.close();
-            return;
-        }
+    if (magic != kAbcMagic) {
         f.close();
-        uint32_t crc = kAbcMagic ^ abc_cur_hour ^ abc_cur_max;
-        crc = abcXorWords(crc, abc_slot, kAbcHours);
-        crc = abcXorWords(crc, abc_slot_hour, kAbcHours);
-        if (crc != crc_file) {
-            abcClearRing();
-            debug_outln_error(F("BME680 VOC ABC ignored (checksum)"));
-            return;
-        }
-    } else if (magic == kAbcMagic2) {
-        const size_t need = 12 + sizeof(abc_slot);
-        if (f.size() < need ||
-            f.read((uint8_t *)&abc_cur_hour, 4) != 4 ||
-            f.read((uint8_t *)&abc_cur_max, 4) != 4 ||
-            f.read((uint8_t *)abc_slot, sizeof(abc_slot)) != sizeof(abc_slot)) {
-            abcClearRing();
-            f.close();
-            return;
-        }
+        debug_outln_info(F("BME680 VOC ABC ignored (old file, start fresh)"));
+        return;
+    }
+    const size_t need = 16 + sizeof(abc_slot) + sizeof(abc_slot_hour);
+    uint32_t crc_file = 0;
+    if (f.size() < need ||
+        f.read((uint8_t *)&abc_cur_hour, 4) != 4 ||
+        f.read((uint8_t *)&abc_cur_max, 4) != 4 ||
+        f.read((uint8_t *)abc_slot, sizeof(abc_slot)) != sizeof(abc_slot) ||
+        f.read((uint8_t *)abc_slot_hour, sizeof(abc_slot_hour)) != sizeof(abc_slot_hour) ||
+        f.read((uint8_t *)&crc_file, 4) != 4) {
+        abcClearRing();
         f.close();
-        memset(abc_slot_hour, 0, sizeof(abc_slot_hour));
-        if (abc_cur_hour > 0) {
-            for (uint8_t i = 0; i < kAbcHours; i++) {
-                if (abc_slot[i] == 0) {
-                    continue;
-                }
-                const uint32_t age =
-                    (abc_cur_hour + (uint32_t)kAbcHours - (uint32_t)i) % (uint32_t)kAbcHours;
-                if (age <= abc_cur_hour) {
-                    abc_slot_hour[i] = abc_cur_hour - age;
-                }
-            }
-        }
-        migrated = true;
-        abc_dirty = true;
-    } else {
-        f.close();
+        return;
+    }
+    f.close();
+    uint32_t crc = kAbcMagic ^ abc_cur_hour ^ abc_cur_max;
+    crc = abcXorWords(crc, abc_slot, kAbcHours);
+    crc = abcXorWords(crc, abc_slot_hour, kAbcHours);
+    if (crc != crc_file) {
+        abcClearRing();
+        debug_outln_error(F("BME680 VOC ABC ignored (checksum)"));
         return;
     }
     uint32_t now_hour = 0;
@@ -855,7 +811,7 @@ void BME680Sensor::loadVocAbc() {
     if (abc_r_clean > 0.0f) {
         abc_from_file = true;
     }
-    debug_outln_info(migrated ? F("BME680 VOC ABC migrated") : F("BME680 VOC ABC loaded"),
+    debug_outln_info(F("BME680 VOC ABC loaded"),
         String(F("Rclean=")) + String((uint32_t)(abc_r_clean + 0.5f)));
     if (abc_dirty) {
         persistVocAbc();

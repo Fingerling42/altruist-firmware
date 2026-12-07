@@ -496,7 +496,7 @@ void LedControllerInsight::setSleepMode(bool enabled) {
 
 namespace {
 constexpr float kAlertCo2OnPpm = 1000.f;
-constexpr float kAlertCo2OffPpm = 980.f;
+constexpr float kAlertCo2OffPpm = 990.f;
 constexpr float kAlertCo2RedPpm = 2000.f;
 constexpr float kAlertPm25On = 30.f;
 constexpr float kAlertPm25Off = 25.f;
@@ -660,7 +660,7 @@ void LedControllerInsight::_sampleAlerts() {
         if (!alert_co2_latched) {
             alert_co2_latched = (co2 >= kAlertCo2OnPpm);
         } else {
-            alert_co2_latched = (co2 >= kAlertCo2OffPpm);
+            alert_co2_latched = (co2 > kAlertCo2OffPpm);
         }
         if (alert_co2_latched) {
             const float t = severityFromRange(co2, kAlertCo2OnPpm, kAlertCo2RedPpm);
