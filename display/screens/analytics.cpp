@@ -2979,7 +2979,7 @@ static void drawNightCo2Curve12h(int content_left, int content_top, int content_
         }
         if (voc_page) {
             float mn = mins[i];
-            if (mn <= 5.0f && vals[i] > 50.0f) {
+            if (mn <= 0.0f && vals[i] > 50.0f) {
                 continue;
             }
             if (mn > vals[i]) {

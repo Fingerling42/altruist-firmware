@@ -480,8 +480,9 @@ void BME680Sensor::persistVocDay() {
 // R_comp = R * exp(0.03 * AH[g/m³]).
 //
 // Baseline: max compensated R over the last 48 h (cleanest hour). Occupied
-// hours have lower R and do not win. Do not move R_clean while VOC is above
-// the floor — a window during an event must not snap the baseline down.
+// hours have lower R and do not win. The current hour is excluded, so a
+// window does not snap live ppb; that hour can become the peak only after
+// it completes. No freeze while ppb > floor — that locked a stale peak.
 // Persist /voc_abc.bin.
 //
 // Scale: 0–10000 ppb, Good <250 / Elevated 250–2000 / High ≥2000.
@@ -495,7 +496,7 @@ static constexpr uint32_t kAbcMagic = 0x34434241u; // "ABC4"
 static constexpr float kAbcHumSlope = 0.03f;
 static constexpr float kAbcLnGain = 2498.8f; // (250 / ln(1.08)) 
 static constexpr uint16_t kAbcMaxPpb = 10000;
-static constexpr uint16_t kAbcMinPpb = 30; 
+static constexpr uint16_t kAbcMinPpb = 5; 
 static constexpr uint16_t kAbcGoodPpb = 250;
 static constexpr uint16_t kAbcPoorPpb = 2000;
 static constexpr float kAbcSmooth = 0.70f; // was 0.45
@@ -586,9 +587,6 @@ void BME680Sensor::abcRefreshClean() {
     if (best_r == 0) {
         return;
     }
-    if (voc_ppb_smooth && voc_ppb > kAbcMinPpb) {
-        return;
-    }
     abc_r_clean = (float)best_r;
 }
 
@@ -669,13 +667,9 @@ void BME680Sensor::abcNoteSample(float r_comp, bool cooling, bool allow_baseline
 }
 
 void BME680Sensor::abcApplyLiveBaseline(uint32_t r, bool fresh_air) {
-    // VOC = ln(R_clean / R). R_clean is the 48 h peak. While ppb is above
-    // the floor, freeze it so a window does not eat an ongoing event.
-    const bool elevated = voc_ppb_smooth && voc_ppb > kAbcMinPpb;
+    // Seed only. Raising to the current sample glued ppb to the floor.
+    // After that, R_clean is the 48 h max of completed hours.
     if (abc_r_clean <= 0.f) {
-        abc_r_clean = (float)r;
-        abc_dirty = true;
-    } else if (!elevated && (float)r > abc_r_clean) {
         abc_r_clean = (float)r;
         abc_dirty = true;
     }
