@@ -224,8 +224,6 @@ const char INTL_NEO6M[] PROGMEM = "GPS (NEO 6M)";
 #define INTL_RWS_OWNER INTL_RWS_OWNER
 const char INTL_RWS_OWNER[] PROGMEM = "RWS Owner Address (legacy)";
 #define INTL_RWS_OWNER_HINT "Legacy RWS subscription for datalog and encryption. Not the device key and not the master seed (//0, //1)."
-#define INTL_NODE_ID INTL_NODE_ID
-const char INTL_NODE_ID[] PROGMEM = "CPS node ID (0 = not set)";
 const char INTL_GROUP_MENU[] PROGMEM = "Device group (RWS)";
 const char INTL_GROUP_INTRO[] PROGMEM = "Choose how this device participates in Robonomics Web Services (owner and on-chain device list).";
 const char INTL_GROUP_MODE_TITLE[] PROGMEM = "Operating mode";
@@ -569,6 +567,8 @@ const char INTL_PRESSURE[] PROGMEM = "air pressure";
 const char INTL_GAS_RESISTANCE[] PROGMEM = "Gas resistance (raw)";
 #define INTL_GAS_BASELINE INTL_GAS_BASELINE
 const char INTL_GAS_BASELINE[] PROGMEM = "Gas baseline";
+#define INTL_GAS_RCLEAN INTL_GAS_RCLEAN
+const char INTL_GAS_RCLEAN[] PROGMEM = "VOC R clean";
 #define INTL_GAS_STATUS INTL_GAS_STATUS
 const char INTL_GAS_STATUS[] PROGMEM = "BME68x status";
 #define INTL_GAS_RANGE INTL_GAS_RANGE
@@ -592,11 +592,11 @@ const char INTL_VOC_INDEX[] PROGMEM = "VOC level";
 #define INTL_VOC_AU INTL_VOC_AU
 const char INTL_VOC_AU[] PROGMEM = "of 100";
 #define INTL_VOC_INDEX_HINT INTL_VOC_INDEX_HINT
-const char INTL_VOC_INDEX_HINT[] PROGMEM = "0 is clean air, 100 is much more organic gases";
+const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 is clean air, 100 is much more organic gases";
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb vs aired hours (low CO2) over 5 days, humidity-compensated. Relative, not lab TVOC.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb vs 48h peak humidity-compensated baseline. Relative, not lab TVOC.";
 const char INTL_RADIATION[] PROGMEM = "Radiation";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";

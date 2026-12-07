@@ -55,7 +55,7 @@ private:
     float prev_gas_ohm = 0.0f;
     float prev_temp_c = 0.0f;
 
-    static constexpr uint8_t kAbcHours = 120; // 5 days of hourly max compensated R
+    static constexpr uint8_t kAbcHours = 120; // ring of hourly max compensated R (48 h window used)
     uint32_t abc_slot[kAbcHours] = {};
     uint32_t abc_slot_hour[kAbcHours] = {}; // unix hour for each slot; 0 = empty
     uint32_t abc_cur_hour = 0;
@@ -67,7 +67,7 @@ private:
     float voc_ppb_f = 0.0f;
     bool voc_ppb_smooth = false;
     bool abc_dirty = false;
-    bool abc_from_file = false; // 5-day baseline loaded (ABC3 or migrated ABC2)
+    bool abc_from_file = false; // ABC4 48h peak loaded
     uint8_t abc_boot_skip = 6; // ~30 min after boot: do not raise ABC yet
 
     void updateVocSpikeDetector(bool fresh_air);

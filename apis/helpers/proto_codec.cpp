@@ -402,7 +402,6 @@ ProtoBuildStatus proto_encode_message(const struct ProtoSample *sample, ProtoAea
 
 	msg = core_v1_Message_init_zero;
 	msg.has_metadata = true;
-	msg.metadata.node_id = sample->node_id;
 	msg.metadata.timestamp = sample->timestamp_ms;
 
 	st = sample->insight ? fill_insight(sample, &msg, aead) : fill_urban(sample, &msg, aead);

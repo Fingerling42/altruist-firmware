@@ -2,7 +2,8 @@
 
 Copied from [airalab/connectivity-protocol](https://github.com/airalab/connectivity-protocol)
 tag [`v1`](https://github.com/airalab/connectivity-protocol/releases/tag/v1)
-(`buf.build/airalab/connectivity-protocol`).
+(`buf.build/airalab/connectivity-protocol`). `Meta.node_id` was dropped to
+match connectivity-protocol PR #33 (`timestamp` stays field 2).
 
 `Urban.private` / `Insight.private` are opaque bytes (connectivity-protocol v1).
 Firmware currently fills them with serialized `crypto.v1.Encrypted` so the live
