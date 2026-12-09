@@ -4,12 +4,14 @@
 #include "../../utils.h"
 
 #include <esp_random.h>
+#ifndef MBEDTLS_DECLARE_PRIVATE_IDENTIFIERS
+#define MBEDTLS_DECLARE_PRIVATE_IDENTIFIERS
+#endif
 #include <mbedtls/base64.h>
 #include <mbedtls/bignum.h>
-#include <mbedtls/gcm.h>
-#include <mbedtls/hkdf.h>
 #include <mbedtls/md.h>
-#include <mbedtls/sha512.h>
+#include <mbedtls/private/gcm.h>
+#include <mbedtls/private/sha512.h>
 #include <string.h>
 
 #include <Curve25519.h>
@@ -226,13 +228,26 @@ bool deriveSharedSecretEd25519(const uint8_t sender_sk[32], const uint8_t receiv
  * HKDF-SHA256 → 32-byte AES key (libcps order: salt, IKM=shared, info).
  */
 bool hkdfAesGcmKey(const uint8_t shared[32], uint8_t out_key[32]) {
+	// mbedtls 4 / IDF 6 dropped mbedtls_hkdf(); RFC 5869 extract+expand with HMAC-SHA256.
 	const mbedtls_md_info_t *md = mbedtls_md_info_from_type(MBEDTLS_MD_SHA256);
 	if (!md) {
 		return false;
 	}
-	return mbedtls_hkdf(md, reinterpret_cast<const unsigned char *>(HKDF_SALT), strlen(HKDF_SALT),
-			    shared, 32, reinterpret_cast<const unsigned char *>(HKDF_INFO_AESGCM256),
-			    strlen(HKDF_INFO_AESGCM256), out_key, 32) == 0;
+	const auto *salt = reinterpret_cast<const unsigned char *>(HKDF_SALT);
+	const size_t salt_len = strlen(HKDF_SALT);
+	const auto *info = reinterpret_cast<const unsigned char *>(HKDF_INFO_AESGCM256);
+	const size_t info_len = strlen(HKDF_INFO_AESGCM256);
+	uint8_t prk[32];
+	if (mbedtls_md_hmac(md, salt, salt_len, shared, 32, prk) != 0) {
+		return false;
+	}
+	uint8_t msg[64];
+	if (info_len + 1 > sizeof(msg)) {
+		return false;
+	}
+	memcpy(msg, info, info_len);
+	msg[info_len] = 1;
+	return mbedtls_md_hmac(md, prk, sizeof(prk), msg, info_len + 1, out_key) == 0;
 }
 
 /**

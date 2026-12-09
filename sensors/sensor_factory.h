@@ -42,9 +42,9 @@ Sensor* createSensor(const String &sensorType, unsigned long sending_timeout) {
 #if defined(ALTRUIST_URBAN)
   } else if (sensorType == BME_SENSOR_NAME) {
     return new BMX280Sensor(sending_timeout);
-#endif
   } else if (sensorType == I2S_NOISE_SENSOR_NAME) {
     return new I2SNoiseSensor(sending_timeout);
+#endif
   } else if (sensorType == RADSENS_SENSOR_NAME) {
     return new RadSensSensor(sending_timeout);
   } else if (sensorType == SCD4X_SENSOR_NAME) {

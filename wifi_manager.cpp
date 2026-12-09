@@ -23,10 +23,6 @@ extern DisplayManager displayManager;
 extern button_pressed_t btn_press;
 #endif
 
-#if defined(ESP32)
-// Declared in Arduino-ESP32 WiFiGeneric.cpp; used to update hostname after STA is already up.
-esp_netif_t *get_esp_interface_netif(esp_interface_t interface);
-#endif
 
 bool wificonfig_loop;
 struct struct_wifiInfo *wifiInfo = nullptr;
@@ -449,10 +445,7 @@ void wifiApplyStaHostname(void) {
 
 	// Arduino only pushes NetworkManager hostname into esp_netif when STA is first enabled.
 	// Captive portal / recovery often already have STA up (AP_STA), so apply directly too.
-	esp_netif_t *netif = get_esp_interface_netif(ESP_IF_WIFI_STA);
-	if (!netif) {
-		netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
-	}
+	esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
 	if (netif) {
 		const esp_err_t err = esp_netif_set_hostname(netif, host);
 		if (err != ESP_OK) {
