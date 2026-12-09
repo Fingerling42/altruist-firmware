@@ -19,3 +19,6 @@ Names
 -----
 The names "Altruist" and "sensors.social" and their logos are not licensed
 under the GPL. Modified firmware must not be distributed as "Altruist".
+
+The ESP32-C6 USB Serial/JTAG connection monitor is based on Espressif ESP-IDF
+v6.1.1 and licensed under Apache-2.0. See LICENSES/Apache-2.0.txt.
