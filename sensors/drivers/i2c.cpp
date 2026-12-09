@@ -8,9 +8,9 @@ static esp_err_t i2c_install_driver_once(void) {
     i2c_config_t conf;
     memset(&conf, 0, sizeof(i2c_config_t));
     conf.mode = I2C_MODE_MASTER;
-    conf.sda_io_num = SDA_I2C_PIN;
+    conf.sda_io_num = static_cast<gpio_num_t>(SDA_I2C_PIN);
     conf.sda_pullup_en = GPIO_PULLUP_ENABLE;
-    conf.scl_io_num = SCL_I2C_PIN;
+    conf.scl_io_num = static_cast<gpio_num_t>(SCL_I2C_PIN);
     conf.scl_pullup_en = GPIO_PULLUP_ENABLE;
     conf.master.clk_speed = I2C_MASTER_FREQ_HZ;
 
