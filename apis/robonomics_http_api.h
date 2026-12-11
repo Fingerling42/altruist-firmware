@@ -14,6 +14,7 @@ class RobonomicsHTTPAPI : public API {
 public:
   // Constructor with a default timeout value (e.g., 1000 milliseconds)
   void setup() override;
+  bool isSendingEnabled() const override;
 
   void setRobonomcis(Robonomics* robonomics) {
     this->robonomics = robonomics;

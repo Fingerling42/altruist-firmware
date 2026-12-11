@@ -935,6 +935,9 @@
 #ifndef INTL_TOPBAR_SEND_ERR
 #define INTL_TOPBAR_SEND_ERR "Not send"
 #endif
+#ifndef INTL_TOPBAR_SEND_OFF
+#define INTL_TOPBAR_SEND_OFF "Off"
+#endif
 #ifndef INTL_TOPBAR_LAST_SEND
 #define INTL_TOPBAR_LAST_SEND "Last send"
 #endif
@@ -1359,7 +1362,7 @@
 #define INTL_MAP_PROTO_HOST "Protobuf URL (empty = firmware default)"
 #endif
 #ifndef INTL_MAP_DUAL_HINT
-#define INTL_MAP_DUAL_HINT "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Datalog is not duplicated."
+#define INTL_MAP_DUAL_HINT "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Uncheck both to stop sending to the map. Datalog is not duplicated."
 #endif
 #ifndef INTL_LORA_UART_ENABLED
 #define INTL_LORA_UART_ENABLED "Send to Meshtastic (LoRa UART)"

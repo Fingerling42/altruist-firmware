@@ -55,7 +55,14 @@ public:
         return is_ok;
     }
 
+    virtual bool isSendingEnabled() const {
+        return true;
+    }
+
     void send(JsonDocument &data) {
+        if (!isSendingEnabled()) {
+            return;
+        }
         _send(data);
         updateSendTime();
     };

@@ -263,6 +263,11 @@ void RobonomicsHTTPAPI::setup()
 	debug_outln_info(F("Robonomics HTTP API is ready with sending interval (sec): "), String(timeout / 1000));
 }
 
+bool RobonomicsHTTPAPI::isSendingEnabled() const
+{
+	return cfgMapPublishEnabled();
+}
+
 int RobonomicsHTTPAPI::parseHostPool(const String &pool, String *out_hosts, int max_hosts)
 {
 	if (!out_hosts || max_hosts <= 0)
@@ -378,6 +383,13 @@ int RobonomicsHTTPAPI::chooseRobonomicsServerFromPool(const String &pool)
 
 void RobonomicsHTTPAPI::_send(JsonDocument &data)
 {
+	if (!cfgMapPublishEnabled())
+	{
+		debug_outln_verbose(F("[Map] Skipping send: publishing off"));
+		is_ok = true;
+		return;
+	}
+
 	int num_of_host;
 	String data_to_send;
 	map_send_seq_active = ++map_send_seq;
@@ -422,7 +434,13 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	// Proto POST uses the firmware default URL, or a custom URL if set.
 	// Empty custom field must not spray protobuf at the legacy :65/ JSON servers.
 	bool want_proto = can_proto && cfg::map_send_proto && proto_host_override.length() > 0;
-	bool want_csv = cfg::map_send_csv || !want_proto;
+	bool want_csv = cfg::map_send_csv;
+	if (!want_proto && !want_csv)
+	{
+		debug_outln_verbose(F("[Map] Skipping send: no enabled format"));
+		is_ok = true;
+		return;
+	}
 
 	if (want_proto)
 	{

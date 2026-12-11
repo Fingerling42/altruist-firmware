@@ -368,7 +368,7 @@ const char INTL_ROBONOMICS_CONNECTIVITY_CUSTOM_LABEL[] PROGMEM = "Custom host";
 const char INTL_MAP_SEND_CSV[] PROGMEM = "Send JSON/CSV to Map (current connectivity)";
 const char INTL_MAP_SEND_PROTO[] PROGMEM = "Send protobuf (new protocol)";
 const char INTL_MAP_PROTO_HOST[] PROGMEM = "Protobuf URL (empty = firmware default)";
-const char INTL_MAP_DUAL_HINT[] PROGMEM = "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Datalog is not duplicated.";
+const char INTL_MAP_DUAL_HINT[] PROGMEM = "Both can be on at once. Protobuf goes first; JSON is backup if protobuf fails. Uncheck both to stop sending to the map. Datalog is not duplicated.";
 const char INTL_LORA_UART_ENABLED[] PROGMEM = "Send to Meshtastic (LoRa UART)";
 const char INTL_LORA_UART_INTERVAL[] PROGMEM = "LoRa sending interval (sec)";
 const char INTL_LORA_DEST_NODE[] PROGMEM = "Meshtastic destination (!xxxxxxxx)";
@@ -631,6 +631,7 @@ const char INTL_SIGNAL_QUALITY[] PROGMEM = "signal quality";
 #define INTL_TOPBAR_SEND_ISSUE "Send issue"
 #define INTL_TOPBAR_SEND_OK "OK"
 #define INTL_TOPBAR_SEND_ERR "Not send"
+#define INTL_TOPBAR_SEND_OFF "Off"
 #define INTL_TOPBAR_LAST_SEND "Last send"
 #define INTL_TOPBAR_NO_SENDS "No sends yet"
 #define INTL_TOPBAR_MAP "Map"

@@ -1121,6 +1121,9 @@ void sensorAndAPIWorker(void *pvParameters) {
 		markCrashSection(CRASH_SECTION_IDLE);
 
 		for (int i = 0; i < ActiveAPIsCount; i++) {
+			if (!activeAPIs[i]->isSendingEnabled()) {
+				continue;
+			}
 			if (activeAPIs[i]->isTimeToSend()) {
 			#if defined(ALTRUIST_BUILD_DEBUG)
 			#if defined(ALTRUIST_INSIGHT)
