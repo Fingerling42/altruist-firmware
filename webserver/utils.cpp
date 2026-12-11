@@ -263,6 +263,8 @@ void add_data_api_status_row(String& page_content, const String& api_name, const
 	page_content += F("</span><div class='data-api__details'>");
 	if (status == "OK") {
 		page_content += F("<span class='data-api__badge data-api__badge--ok'>OK</span>");
+	} else if (status == "OFF") {
+		page_content += F("<span class='data-api__badge'>Off</span>");
 	} else {
 		page_content += F("<span class='data-api__badge data-api__badge--err'>Error</span>");
 	}
@@ -813,9 +815,12 @@ bool topbarApiHasIssue(const api_status_t* st) {
 	return topbarApiHasSends(st) && !st->is_ok;
 }
 
-void topbarAppendSendApiRow(String& out, const __FlashStringHelper* label, const api_status_t* st) {
+void topbarAppendSendApiRow(String& out, const __FlashStringHelper* label, const api_status_t* st,
+                            bool disabled = false) {
 	out += F("<div class='app-topbar__send-row");
-	if (topbarApiHasIssue(st)) {
+	if (disabled) {
+		out += F(" app-topbar__send-row--muted");
+	} else if (topbarApiHasIssue(st)) {
 		out += F(" app-topbar__send-row--warn");
 	} else if (topbarApiHasSends(st) && st->is_ok) {
 		out += F(" app-topbar__send-row--ok");
@@ -826,7 +831,9 @@ void topbarAppendSendApiRow(String& out, const __FlashStringHelper* label, const
 		"<span class='app-topbar__send-row-lbl'>");
 	out += label;
 	out += F("</span><span class='app-topbar__send-row-val'><span class='app-topbar__dot'></span>");
-	if (!topbarApiHasSends(st)) {
+	if (disabled) {
+		out += FPSTR(INTL_TOPBAR_SEND_OFF);
+	} else if (!topbarApiHasSends(st)) {
 		out += F("—");
 	} else {
 		if (!st->is_ok) {
@@ -840,7 +847,7 @@ void topbarAppendSendApiRow(String& out, const __FlashStringHelper* label, const
 		out += String(st->count_sends);
 	}
 	out += F("</span></div>");
-	if (st != nullptr && st->last_send_time != 0) {
+	if (!disabled && st != nullptr && st->last_send_time != 0) {
 		const String age_line = topbarFormatLastSendAge(st->last_send_time);
 		if (age_line.length() > 0) {
 			out += F("<span class='app-topbar__send-row-age'>");
@@ -859,8 +866,9 @@ void fill_app_topbar_placeholders(String& topbar, const device_status_t& deviceS
 
 	const api_status_t* map_st = topbarFindApi(deviceStatus, "Robonomics Map");
 	const api_status_t* datalog_st = topbarFindApi(deviceStatus, "Robonomics Datalog");
-	const bool send_issue = topbarApiHasIssue(map_st) || topbarApiHasIssue(datalog_st);
-	const bool any_sends = topbarApiHasSends(map_st) || topbarApiHasSends(datalog_st);
+	const bool map_off = !cfgMapPublishEnabled();
+	const bool send_issue = (!map_off && topbarApiHasIssue(map_st)) || topbarApiHasIssue(datalog_st);
+	const bool any_sends = (!map_off && topbarApiHasSends(map_st)) || topbarApiHasSends(datalog_st);
 
 	const bool ota_available =
 		(deviceStatus.ota_check_ui == device_status_t::OtaCheckUi_Available);
@@ -927,7 +935,7 @@ void fill_app_topbar_placeholders(String& topbar, const device_status_t& deviceS
 	send_chip += F("<span class='app-topbar__chip-lbl'>");
 	send_chip += FPSTR(INTL_TOPBAR_SEND);
 	send_chip += F("</span><div class='app-topbar__send-rows'>");
-	topbarAppendSendApiRow(send_chip, FPSTR(INTL_TOPBAR_MAP), map_st);
+	topbarAppendSendApiRow(send_chip, FPSTR(INTL_TOPBAR_MAP), map_st, map_off);
 	topbarAppendSendApiRow(send_chip, FPSTR(INTL_TOPBAR_DATALOG), datalog_st);
 	send_chip += F("</div>");
 	if (robonomics_addr.length() > 0 && strcasecmp(robonomics_addr.c_str(), "Not Set") != 0) {

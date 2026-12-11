@@ -198,7 +198,8 @@ void webserver_status_part2(String &page_content, device_status_t &deviceStatus,
 		add_data_section_start(page_content, FPSTR(INTL_DATA_SECTION_EXPORT), "data-block--export");
 		add_data_block_intro(page_content, F(INTL_STATUS_SECTION_EXPORT_INTRO));
 		for (const auto& [key, value] : deviceStatus.apis_status) {
-			const String api_is_ok = value.is_ok ? "OK" : "ERROR";
+			const bool map_off = (key == "Robonomics Map" && !cfgMapPublishEnabled());
+			const String api_is_ok = map_off ? "OFF" : (value.is_ok ? "OK" : "ERROR");
 			const String api_count_sends = String(value.count_sends_success) + "/" + String(value.count_sends);
 			String api_last_send;
 			if (value.last_send_time == 0) {

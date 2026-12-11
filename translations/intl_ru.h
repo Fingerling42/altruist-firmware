@@ -371,7 +371,7 @@ const char INTL_ROBONOMICS_CONNECTIVITY_CUSTOM_LABEL[] PROGMEM = "Свой хо�
 const char INTL_MAP_SEND_CSV[] PROGMEM = "Отправлять JSON/CSV на карту (текущий connectivity)";
 const char INTL_MAP_SEND_PROTO[] PROGMEM = "Отправлять protobuf (новый протокол)";
 const char INTL_MAP_PROTO_HOST[] PROGMEM = "URL protobuf (пусто = адрес из прошивки)";
-const char INTL_MAP_DUAL_HINT[] PROGMEM = "Можно включить оба. Сначала protobuf; JSON — запасной, если protobuf не ушёл. Datalog не дублируется.";
+const char INTL_MAP_DUAL_HINT[] PROGMEM = "Можно включить оба. Сначала protobuf; JSON — запасной, если protobuf не ушёл. Снимите обе галочки, чтобы не отправлять на карту. Datalog не дублируется.";
 const char INTL_LORA_UART_ENABLED[] PROGMEM = "Отправлять в Meshtastic (LoRa UART)";
 const char INTL_LORA_UART_INTERVAL[] PROGMEM = "Интервал отправки в LoRa (с)";
 const char INTL_LORA_DEST_NODE[] PROGMEM = "Meshtastic получатель (!xxxxxxxx)";
@@ -634,6 +634,7 @@ const char INTL_SIGNAL_QUALITY[] PROGMEM = "Качество";
 #define INTL_TOPBAR_SEND_ISSUE "Ошибка отправки"
 #define INTL_TOPBAR_SEND_OK "ОК"
 #define INTL_TOPBAR_SEND_ERR "Не отправлено"
+#define INTL_TOPBAR_SEND_OFF "Выкл"
 #define INTL_TOPBAR_LAST_SEND "Последняя отправка"
 #define INTL_TOPBAR_NO_SENDS "Пока без отправок"
 #define INTL_TOPBAR_MAP "Map"

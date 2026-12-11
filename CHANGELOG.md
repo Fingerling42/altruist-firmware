@@ -22,6 +22,7 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ### Bug Fixes
 
+- **Publish to Map off (#218)** — Unchecking both Send JSON/CSV and Send protobuf stops Map POSTs (no CSV fallback, no empty signed message). Status / topbar show Map as Off, not an error. SD logs and `/data.json` are unchanged.
 - **CPS `node_id` removed** — connectivity-protocol dropped `Meta.node_id` (PR #33). Firmware no longer writes it; the Robonomics settings field is gone. An old `config.json` `node_id` is ignored.
 - **BME680 gas flags (#194)** — Gas resistance is accepted only when both Bosch status bits are set (heater stable **and** gas conversion valid). A sample with only one bit no longer enters VOC / ABC. Temperature, humidity and pressure from the same forced reading stay valid. The last good gas/VOC values are kept for display until a fully valid gas sample arrives. The four flag combinations are locked by a host test (`tests/bme680`). `data.json` also has `gas_status`, `gas_range`, and `gas_variant_id` (0 = BME680 gas-low, 1 = BME688 gas-high) so a stuck-low R can be compared with the heater flags.
 - **Urban I2S noise (#195)** — ICS-43434 reads are a measurement only after a complete 2048-sample block (`ESP_OK` and full byte count). Init / pin / start / short / timed-out reads skip FFT and do not add to avg/max or publish a fresh 0 dBA. `i2s_read` waits 3× the block (~273 ms), not forever. Failed pin setup uninstalls the driver so the next fetch can retry. SDS011 pause is unchanged. Host test: `tests/i2s_noise`.
