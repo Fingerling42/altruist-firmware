@@ -728,7 +728,7 @@ static void extractAnalyticsRollupValuesFromSensors(const DynamicJsonDocument &d
 	auto validNoise = [](float v) { return v >= 0.0f && v <= 120.0f; };
 	auto validPressureMmHg = [](float v) { return v >= 500.0f && v <= 1000.0f; };
 
-	const bool use_bme680_for_temp_hum = !data["BME680"]["temperature"].isNull();  // Insight: one T/H, from BME680; SCD41 only when BME680 gave none
+	const bool use_bme680_for_temp_hum = true;  // Insight: temperature and humidity come only from BME680 (SCD41 runs hotter inside the case)
 
 	if (data.containsKey("SCD4x")) {
 		JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();

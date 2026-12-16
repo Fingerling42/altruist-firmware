@@ -110,7 +110,7 @@ static bool appendRobonomicsFields(JsonDocument &data, String &out, bool per_fie
 		*encrypted_any = false;
 	}
 
-	bool use_bme680_for_temp_hum = !data["BME680"]["temperature"].isNull();  // Insight: one T/H, from BME680; SCD41 only when BME680 gave none
+	bool use_bme680_for_temp_hum = true;  // Insight: temperature and humidity come only from BME680 (SCD41 runs hotter inside the case)
 
 	for (JsonPair sensor : data.as<JsonObject>()) {
         String sensor_name = sensor.key().c_str();
