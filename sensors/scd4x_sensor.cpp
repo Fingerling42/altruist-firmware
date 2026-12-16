@@ -61,8 +61,6 @@ void SCD4xSensor::_fetch(JsonDocument &data) {
         debug_outln_verbose(F("SCD4x humidity: "), String(last_humidity_value));
 
         addValueToJSON(data, F("co2"), last_co2_value, INTL_CO2, F("ppm"));
-        addValueToJSON(data, F("temperature"), last_temerature_value, INTL_TEMPERATURE, F("°C"));
-        addValueToJSON(data, F("humidity"), last_humidity_value, INTL_HUMIDITY, F("%"));
 #if defined(ALTRUIST_BUILD_DEBUG)
         serializeJson(data, Serial);
 #endif

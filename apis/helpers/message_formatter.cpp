@@ -7,7 +7,6 @@
 #include <Ed25519.h>
 #include <string.h>
 
-#define SCD4X_WARMUP_SEC 360
 
 // Connectivity Keypair.verify() checks the raw message. ESPRobonomicsClient::signMessage
 // goes through doSign(), which Blake2b-hashes payloads >256 bytes (Substrate extrinsic
@@ -111,8 +110,7 @@ static bool appendRobonomicsFields(JsonDocument &data, String &out, bool per_fie
 		*encrypted_any = false;
 	}
 
-	bool has_scd4x = !data[SCD4X_SENSOR_NAME].isNull();
-	bool use_bme680_for_temp_hum = !has_scd4x || (millis() / 1000 < SCD4X_WARMUP_SEC);
+	bool use_bme680_for_temp_hum = true;  // Insight: temperature and humidity come only from BME680 (SCD41 runs hotter inside the case)
 
 	for (JsonPair sensor : data.as<JsonObject>()) {
         String sensor_name = sensor.key().c_str();

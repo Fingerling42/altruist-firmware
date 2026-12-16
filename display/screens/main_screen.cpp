@@ -540,7 +540,7 @@ void extractMainScreenValues(const JsonDocument &doc, main_screen_values_t &valu
     // Determine which sensor to use for temperature and humidity based on uptime
     // First 6 minutes (360 seconds): use BME680
     // After 5 minutes: use SCD4x
-    bool use_bme680_for_temp_hum = (system_metrics.uptime_sec < 360);
+    bool use_bme680_for_temp_hum = true;  // Insight: temperature and humidity come only from BME680 (SCD41 runs hotter inside the case)
     
     // Indoor CO2 with validation (min 150 ppm) - always from SCD4x
     if (data.containsKey("SCD4x")) {

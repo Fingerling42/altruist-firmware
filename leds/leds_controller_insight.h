@@ -71,6 +71,10 @@ class LedControllerInsight {
         uint32_t last_refresh_time = 0;
         uint8_t current_time_brightness = 255;
         bool sleep_mode = false;
+        bool co2_alert_on = false;
+        static constexpr float CO2_ALERT_ON_PPM = 1000.0f;
+        static constexpr float CO2_ALERT_OFF_PPM = 950.0f;
+        static constexpr uint8_t CO2_ALERT_BRIGHTNESS = 12;  // of 255
         bool segment_initialized[SEGMENT_COUNT] = {false};
         uint32_t segment_last_color[SEGMENT_COUNT] = {0};
 
