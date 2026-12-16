@@ -13,14 +13,11 @@
 #include <Ed25519.h>
 #include <Robonomics.h>
 #include <esp_random.h>
-#include <esp_timer.h>
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-#define SCD4X_WARMUP_SEC 360
 
 static enum ProtoDest dest_of(int share, int encrypt) {
 	/* encrypt wins: metric goes to private[], not public[]. */
@@ -92,17 +89,16 @@ static void fill_sample(JsonDocument &data, struct ProtoSample *s) {
 	s->dest_co2 = dest_of(cfg::share_co2, cfg::encrypt_co2);
 
 	if (s->insight) {
-		const int has_scd = !data[SCD4X_SENSOR_NAME].isNull();
-		/* SCD41 T/H are used only after warmup; until then BME680. */
-		s->temp_from_scd41 = has_scd && ((esp_timer_get_time() / 1000000LL) >= SCD4X_WARMUP_SEC);
+		/* Climate T/H from BME680 (board-heat compensation). SCD41 is CO2. */
 		s->has_pressure = json_double(data, BME680_SENSOR_NAME, "pressure", &s->pressure);
 		s->has_co2 = json_double(data, SCD4X_SENSOR_NAME, "co2", &s->co2);
-		if (s->temp_from_scd41) {
+		s->has_temperature = json_double(data, BME680_SENSOR_NAME, "temperature", &s->temperature);
+		s->has_humidity = json_double(data, BME680_SENSOR_NAME, "humidity", &s->humidity);
+		s->temp_from_scd41 = 0;
+		if (!s->has_temperature && !s->has_humidity) {
 			s->has_temperature = json_double(data, SCD4X_SENSOR_NAME, "temperature", &s->temperature);
 			s->has_humidity = json_double(data, SCD4X_SENSOR_NAME, "humidity", &s->humidity);
-		} else {
-			s->has_temperature = json_double(data, BME680_SENSOR_NAME, "temperature", &s->temperature);
-			s->has_humidity = json_double(data, BME680_SENSOR_NAME, "humidity", &s->humidity);
+			s->temp_from_scd41 = s->has_temperature || s->has_humidity;
 		}
 		return;
 	}

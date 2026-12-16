@@ -1251,7 +1251,6 @@ void extractAnalyticsScreenValues(const DynamicJsonDocument &doc, analytics_scre
     JsonObjectConst data = doc.as<JsonObjectConst>();
 
     updateMetrics();
-    bool use_bme680_for_temp_hum = (system_metrics.uptime_sec < 360);
 
     if (data.containsKey("SCD4x")) {
         JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();
@@ -1260,22 +1259,6 @@ void extractAnalyticsScreenValues(const DynamicJsonDocument &doc, analytics_scre
             if (isValidCO2(co2)) {
                 values.co2.current = co2;
                 values.co2.has_current = true;
-            }
-        }
-        if (!use_bme680_for_temp_hum) {
-            if (scd.containsKey("temperature")) {
-                float t = scd["temperature"]["value"].as<float>();
-                if (isValidTemp(t)) {
-                    values.temp_indoor.current = t;
-                    values.temp_indoor.has_current = true;
-                }
-            }
-            if (scd.containsKey("humidity")) {
-                float h = scd["humidity"]["value"].as<float>();
-                if (isValidHumidity(h)) {
-                    values.hum_indoor.current = h;
-                    values.hum_indoor.has_current = true;
-                }
             }
         }
     }
@@ -1313,20 +1296,18 @@ void extractAnalyticsScreenValues(const DynamicJsonDocument &doc, analytics_scre
                 values.voc_index.has_current = true;
             }
         }
-        if (use_bme680_for_temp_hum) {
-            if (bme.containsKey("temperature")) {
-                float t = bme["temperature"]["value"].as<float>();
-                if (isValidTemp(t)) {
-                    values.temp_indoor.current = t;
-                    values.temp_indoor.has_current = true;
-                }
+        if (bme.containsKey("temperature")) {
+            float t = bme["temperature"]["value"].as<float>();
+            if (isValidTemp(t)) {
+                values.temp_indoor.current = t;
+                values.temp_indoor.has_current = true;
             }
-            if (bme.containsKey("humidity")) {
-                float h = bme["humidity"]["value"].as<float>();
-                if (isValidHumidity(h)) {
-                    values.hum_indoor.current = h;
-                    values.hum_indoor.has_current = true;
-                }
+        }
+        if (bme.containsKey("humidity")) {
+            float h = bme["humidity"]["value"].as<float>();
+            if (isValidHumidity(h)) {
+                values.hum_indoor.current = h;
+                values.hum_indoor.has_current = true;
             }
         }
         if (bme.containsKey("pressure")) {
@@ -1334,6 +1315,25 @@ void extractAnalyticsScreenValues(const DynamicJsonDocument &doc, analytics_scre
             if (isValidPressureMmHg(p)) {
                 values.press_indoor.current = p;
                 values.press_indoor.has_current = true;
+            }
+        }
+    }
+
+    if ((!values.temp_indoor.has_current || !values.hum_indoor.has_current) &&
+        data.containsKey("SCD4x")) {
+        JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();
+        if (!values.temp_indoor.has_current && scd.containsKey("temperature")) {
+            float t = scd["temperature"]["value"].as<float>();
+            if (isValidTemp(t)) {
+                values.temp_indoor.current = t;
+                values.temp_indoor.has_current = true;
+            }
+        }
+        if (!values.hum_indoor.has_current && scd.containsKey("humidity")) {
+            float h = scd["humidity"]["value"].as<float>();
+            if (isValidHumidity(h)) {
+                values.hum_indoor.current = h;
+                values.hum_indoor.has_current = true;
             }
         }
     }

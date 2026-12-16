@@ -42,7 +42,7 @@ struct ProtoSample {
 	int has_noise_max;
 	int has_noise_avg;
 	int has_co2;
-	int temp_from_scd41; /* Insight: T/H from SCD41 after warmup, else BME680 */
+	int temp_from_scd41; /* Insight: 0 = BME680 climate (normal); 1 = SCD41 fallback */
 
 	double temperature;
 	double humidity;

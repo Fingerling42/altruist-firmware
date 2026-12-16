@@ -98,7 +98,7 @@ namespace cfg {
 	unsigned desk_home = DESK_PAGE_AIR;
 	bool analytics_sleep_add_urban = false;
 
-	unsigned leds_brightness = 100; // Default 100% = 30% actual brightness (scaled down)
+	unsigned leds_brightness = 100; // Default 100% = 10% actual on Insight (scaled down)
 	bool leds_on = true;
 	unsigned leds_mode = 2; // Insight default: alerts only (missing JSON key keeps this)
 	unsigned leds_off_hour = 0; // Default off at 00:00 (local time)

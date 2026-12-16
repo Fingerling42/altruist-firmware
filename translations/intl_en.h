@@ -569,6 +569,8 @@ const char INTL_GAS_RESISTANCE[] PROGMEM = "Gas resistance (raw)";
 const char INTL_GAS_BASELINE[] PROGMEM = "Gas baseline";
 #define INTL_GAS_RCLEAN INTL_GAS_RCLEAN
 const char INTL_GAS_RCLEAN[] PROGMEM = "VOC R clean";
+#define INTL_GAS_RTARGET INTL_GAS_RTARGET
+const char INTL_GAS_RTARGET[] PROGMEM = "VOC R target";
 #define INTL_GAS_STATUS INTL_GAS_STATUS
 const char INTL_GAS_STATUS[] PROGMEM = "BME68x status";
 #define INTL_GAS_RANGE INTL_GAS_RANGE
@@ -596,7 +598,7 @@ const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 is clean air, 100 is much more org
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb vs 48h peak humidity-compensated baseline. Relative, not lab TVOC.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb vs 48h indoor peak (wide-open window ignored). Relative, not lab TVOC.";
 const char INTL_RADIATION[] PROGMEM = "Radiation";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";
