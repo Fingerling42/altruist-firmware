@@ -1304,6 +1304,9 @@
 #ifndef INTL_GAS_RCLEAN
 #define INTL_GAS_RCLEAN "VOC R clean"
 #endif
+#ifndef INTL_GAS_RTARGET
+#define INTL_GAS_RTARGET "VOC R target"
+#endif
 #ifndef INTL_GAS_STATUS
 #define INTL_GAS_STATUS "BME68x status"
 #endif
@@ -1344,7 +1347,7 @@
 #define INTL_VOC_PPB "VOC"
 #endif
 #ifndef INTL_VOC_PPB_HINT
-#define INTL_VOC_PPB_HINT "0–10000 ppb vs 48h peak humidity-compensated baseline. Relative, not lab TVOC."
+#define INTL_VOC_PPB_HINT "0–10000 ppb vs 48h indoor peak (wide-open window ignored). Relative, not lab TVOC."
 #endif
 #ifndef INTL_DISP_VOC_LEVEL
 #define INTL_DISP_VOC_LEVEL "level"

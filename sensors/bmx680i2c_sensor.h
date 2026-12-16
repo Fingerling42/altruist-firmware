@@ -58,16 +58,19 @@ private:
     static constexpr uint8_t kAbcHours = 120; // ring of hourly max compensated R (48 h window used)
     uint32_t abc_slot[kAbcHours] = {};
     uint32_t abc_slot_hour[kAbcHours] = {}; // unix hour for each slot; 0 = empty
+    uint8_t abc_slot_fresh[kAbcHours] = {}; // 0 unknown, 1 occupied, 2 aired (low CO2)
     uint32_t abc_cur_hour = 0;
     uint32_t abc_cur_max = 0;
     bool abc_cur_fresh = false; // this hour had low CO2 (aired)
     bool abc_live_fresh = false; // CO2 currently under the aired threshold
     float abc_r_clean = 0.0f;
+    uint32_t abc_r_target = 0; // occupied 48 h peak × headroom
+    uint32_t abc_rise_hour = 0; // last unix hour a 2%/day rise was applied
     float abc_r_session = 0.0f; // post-skip max R, only while 5-day ABC is not primed
     float voc_ppb_f = 0.0f;
     bool voc_ppb_smooth = false;
     bool abc_dirty = false;
-    bool abc_from_file = false; // ABC4 48h peak loaded
+    bool abc_from_file = false; // ABC4/ABC5/ABC6/ABC7 hour ring loaded
     uint8_t abc_boot_skip = 6; // ~30 min after boot: do not raise ABC yet
 
     void updateVocSpikeDetector(bool fresh_air);
@@ -76,6 +79,9 @@ private:
     void abcNoteSample(float r_comp, bool cooling, bool allow_baseline, bool fresh_air);
     void abcApplyLiveBaseline(uint32_t r, bool fresh_air);
     void abcClearRing();
+    uint32_t abcRingBestOccupied(uint32_t now_hour) const;
+    uint32_t abcRingTypical(uint32_t now_hour) const;
+    uint32_t abcRingTarget(uint32_t now_hour) const;
     void abcRefreshClean();
     bool abcPrimed() const;
     uint16_t abcToPpb(float r_comp, float r_clean) const;

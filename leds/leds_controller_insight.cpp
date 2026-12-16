@@ -7,6 +7,12 @@
 #include "../config_manager/config_helpers.h"
 #include "../defines.h"
 
+/** User 100% in settings is this actual PWM cap. Urban is unchanged. */
+static constexpr unsigned kInsightLedMaxPercent = 10;
+/** Alert breath: fraction of full RGB. Below ~0.08 WS2812 green dies (trough went red). */
+static constexpr float kAlertRgbFloor = 0.08f;
+static constexpr float kAlertRgbPeak = 0.55f;
+
 static uint32_t scaleColor(uint32_t color, uint8_t percent) {
     if (percent >= 100) return color;
     uint8_t r = (color >> 16) & 0xFF;
@@ -106,7 +112,7 @@ void LedControllerInsight::_fadeLoadingBar(float from, float to) {
         if (env <= 0.02f) {
             pixels.clear();
         } else {
-            _setAllPixels(scaleColorF(color, 0.44f * env));
+            _setAllPixels(scaleColorF(color, kAlertRgbPeak * 0.44f * env));
         }
         pixels.show();
         delay(kStepMs);
@@ -184,9 +190,9 @@ void LedControllerInsight::process() {
         const unsigned long led_force_on_cooldown_ms = 60UL * 1000UL;      // max one forced fallback per 60s
 
         // Calculate brightness:
-        // 1. Scale user setting to 30% max (so 100% user = 30% actual)
+        // 1. Scale user setting to kInsightLedMaxPercent (100% user = 10% actual)
         // 2. Apply time-based dimming as a percentage of that
-        uint8_t scaled_brightness = (cfg::leds_brightness * 30) / 100;
+        uint8_t scaled_brightness = (uint8_t)((cfg::leds_brightness * kInsightLedMaxPercent) / 100);
         if (scaled_brightness > 100) scaled_brightness = 100;
         uint8_t time_percent = _calculateTimeBrightness(); // 0-100 percent
         uint8_t final_brightness = (scaled_brightness * 255 / 100); // Convert to 0-255
@@ -542,18 +548,11 @@ float breatheShape(float phase) {
 } // namespace
 
 void LedControllerInsight::_applyAlertBrightness() {
-    uint8_t scaled_brightness = (cfg::leds_brightness * 30) / 100;
-    if (scaled_brightness > 100) {
-        scaled_brightness = 100;
-    }
-    uint16_t brightness = (uint16_t)scaled_brightness * 255 / 100;
-    if (brightness > 255) {
-        brightness = 255;
-    }
-    const uint8_t next = (uint8_t)brightness;
-    if (next != current_time_brightness) {
-        pixels.setBrightness(next);
-        current_time_brightness = next;
+    // Full PWM range: 10% setBrightness left too few steps, so the breath
+    // either went red (floor 0.12) or looked static (floor 0.55).
+    if (current_time_brightness != 255) {
+        pixels.setBrightness(255);
+        current_time_brightness = 255;
     }
 }
 
@@ -584,7 +583,7 @@ void LedControllerInsight::_paintSolid(uint8_t from, uint8_t to_ex, uint32_t col
             lit = count;
         }
         const uint8_t pad = (uint8_t)((count - lit) / 2);
-        const uint32_t c = scaleColorF(color, 0.72f);
+        const uint32_t c = scaleColorF(color, kAlertRgbPeak);
         const uint8_t start = (uint8_t)(from + pad);
         const uint8_t stop = (uint8_t)(start + lit);
         for (uint8_t i = start; i < stop && i < to_ex; i++) {
@@ -592,7 +591,7 @@ void LedControllerInsight::_paintSolid(uint8_t from, uint8_t to_ex, uint32_t col
         }
         return;
     }
-    const uint32_t c = scaleColorF(color, 0.72f * env);
+    const uint32_t c = scaleColorF(color, kAlertRgbPeak * 0.72f * env);
     for (uint8_t i = from; i < to_ex; i++) {
         pixels.setPixelColor(i, c);
     }
@@ -608,8 +607,10 @@ void LedControllerInsight::_paintBreathe(uint8_t from, uint8_t to_ex, uint32_t c
     }
     const float env = clampf(envelope, 0.f, 1.f);
     const float phase = fmodf((float)(now % (unsigned long)kBreathePeriodMs), kBreathePeriodMs) / kBreathePeriodMs;
-    // Wide dim↔full: a high floor reads as a static bar on WS2812 (gamma).
-    const float bri = env * (0.12f + 0.88f * breatheShape(phase));
+    const float shape = breatheShape(phase);
+    // Same cosine breath; map onto 9–28% of full RGB so it reads as a pulse
+    // and the dim end stays amber (10% setBrightness crushed that range).
+    const float bri = env * (kAlertRgbFloor + (kAlertRgbPeak - kAlertRgbFloor) * shape);
     const uint32_t c = scaleColorF(color, bri);
     for (uint8_t i = from; i < to_ex; i++) {
         pixels.setPixelColor(i, c);

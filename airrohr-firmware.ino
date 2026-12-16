@@ -753,23 +753,11 @@ static void extractAnalyticsRollupValuesFromSensors(const DynamicJsonDocument &d
 	auto validNoise = [](float v) { return v >= 0.0f && v <= 120.0f; };
 	auto validPressureMmHg = [](float v) { return v >= 500.0f && v <= 1000.0f; };
 
-	const bool use_bme680_for_temp_hum = (system_metrics.uptime_sec < 360);
-
 	if (data.containsKey("SCD4x")) {
 		JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();
 		if (scd.containsKey("co2")) {
 			const float v = scd["co2"]["value"].as<float>();
 			if (validCO2(v)) { values.co2.current = v; values.co2.has_current = true; }
-		}
-		if (!use_bme680_for_temp_hum) {
-			if (scd.containsKey("temperature")) {
-				const float v = scd["temperature"]["value"].as<float>();
-				if (validTemp(v)) { values.temp_indoor.current = v; values.temp_indoor.has_current = true; }
-			}
-			if (scd.containsKey("humidity")) {
-				const float v = scd["humidity"]["value"].as<float>();
-				if (validHumidity(v)) { values.hum_indoor.current = v; values.hum_indoor.has_current = true; }
-			}
 		}
 	}
 
@@ -810,15 +798,13 @@ static void extractAnalyticsRollupValuesFromSensors(const DynamicJsonDocument &d
 
 	if (data.containsKey("BME680")) {
 		JsonObjectConst bme = data["BME680"].as<JsonObjectConst>();
-		if (use_bme680_for_temp_hum) {
-			if (bme.containsKey("temperature")) {
-				const float v = bme["temperature"]["value"].as<float>();
-				if (validTemp(v)) { values.temp_indoor.current = v; values.temp_indoor.has_current = true; }
-			}
-			if (bme.containsKey("humidity")) {
-				const float v = bme["humidity"]["value"].as<float>();
-				if (validHumidity(v)) { values.hum_indoor.current = v; values.hum_indoor.has_current = true; }
-			}
+		if (bme.containsKey("temperature")) {
+			const float v = bme["temperature"]["value"].as<float>();
+			if (validTemp(v)) { values.temp_indoor.current = v; values.temp_indoor.has_current = true; }
+		}
+		if (bme.containsKey("humidity")) {
+			const float v = bme["humidity"]["value"].as<float>();
+			if (validHumidity(v)) { values.hum_indoor.current = v; values.hum_indoor.has_current = true; }
 		}
 		if (bme.containsKey("pressure")) {
 			const float v = bme["pressure"]["value"].as<float>() * 0.0075f;
@@ -826,6 +812,19 @@ static void extractAnalyticsRollupValuesFromSensors(const DynamicJsonDocument &d
 				values.press_indoor.current = v;
 				values.press_indoor.has_current = true;
 			}
+		}
+	}
+
+	if ((!values.temp_indoor.has_current || !values.hum_indoor.has_current) &&
+	    data.containsKey("SCD4x")) {
+		JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();
+		if (!values.temp_indoor.has_current && scd.containsKey("temperature")) {
+			const float v = scd["temperature"]["value"].as<float>();
+			if (validTemp(v)) { values.temp_indoor.current = v; values.temp_indoor.has_current = true; }
+		}
+		if (!values.hum_indoor.has_current && scd.containsKey("humidity")) {
+			const float v = scd["humidity"]["value"].as<float>();
+			if (validHumidity(v)) { values.hum_indoor.current = v; values.hum_indoor.has_current = true; }
 		}
 	}
 
@@ -1724,29 +1723,21 @@ void setup(void) {
 		const bool sta_ok = connectWifi(webserver);
 #endif
 		if (!sta_ok) {
+			// Saved SSID failed: open the device hotspot so the password can be
+			// fixed. Portal still retries the saved network in AP+STA (#221);
+			// if the home AP comes back, it leaves without a 15 min reboot wait.
 #ifdef ALTRUIST_INSIGHT
-			// Insight: wrong password / unreachable SSID must not leave the device "running" without
-			// a working STA — same as first-time setup, block in the captive portal until WiFi works
-			// (portal flow ends with sensor_restart() once association succeeds).
 			debug_outln_info(F("[WiFi] Insight: STA did not connect with saved credentials; starting config portal."));
-			wifiConfig(webserver);
 #elif defined(ALTRUIST_URBAN_C3_LITE)
 			debug_outln_info(F("[WiFi] C3 Urban: STA did not connect with saved credentials; starting config portal."));
-			wifiConfig(webserver);
 #else
-			if (!cfgSetupSecretsReady()) {
-				// Guest setup saved an SSID but never finished passwords, or Wi‑Fi reset cleared them.
-				// Do not skip the hotspot: otherwise setup is unreachable (no LAN IP, no AP).
-				debug_outln_info(F("[WiFi] Setup incomplete and STA did not connect; starting config portal."));
+			debug_outln_info(F("[WiFi] Urban: STA did not connect with saved credentials; starting config portal."));
 #ifdef ALTRUIST_URBAN_HW_UI
-				leds_controller_urban.setMode(LedMode::PROVISIONING);
-				leds_controller_urban.process();
+			leds_controller_urban.setMode(LedMode::PROVISIONING);
+			leds_controller_urban.process();
 #endif
-				wifiConfig(webserver);
-			} else {
-				debug_outln_info(F("[WiFi] Saved credentials but STA did not connect; skipping config AP (runtime reconnect)."));
-			}
 #endif
+			wifiConfig(webserver);
 		}
 	}
 

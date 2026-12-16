@@ -572,6 +572,8 @@ const char INTL_GAS_RESISTANCE[] PROGMEM = "Сопротивление газа 
 const char INTL_GAS_BASELINE[] PROGMEM = "Базовый уровень газа";
 #define INTL_GAS_RCLEAN INTL_GAS_RCLEAN
 const char INTL_GAS_RCLEAN[] PROGMEM = "VOC R clean";
+#define INTL_GAS_RTARGET INTL_GAS_RTARGET
+const char INTL_GAS_RTARGET[] PROGMEM = "VOC R target";
 #define INTL_GAS_STATUS INTL_GAS_STATUS
 const char INTL_GAS_STATUS[] PROGMEM = "BME68x status";
 #define INTL_GAS_RANGE INTL_GAS_RANGE
@@ -599,7 +601,7 @@ const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 — чистый воздух, 100
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb к пику базы за 48 ч, с компенсацией влажности. Относительно, не лабораторно.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "0–10000 ppb к пику комнатного воздуха за 48 ч (широко открытое окно не в базе). Относительно, не лабораторно.";
 const char INTL_RADIATION[] PROGMEM = "Радиация";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";

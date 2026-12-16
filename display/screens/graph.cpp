@@ -528,31 +528,14 @@ static void drawActiveGraph(GraphValue value, const String& urban_key, uint16_t 
         }
     };
 
-    // Update metrics to get current uptime
-    updateMetrics();
-    
-    // Determine which sensor to use for temperature and humidity based on uptime
-    // First 5 minutes (300 seconds): use BME680
-    // After 5 minutes: use SCD4x
-    bool use_bme680_for_temp_hum = (system_metrics.uptime_sec < 300);
-
     switch (value) {
         case GraphValue::INSIGHT_TEMP:
             // Single-line Insight graphs: show only "Insight: <value>" in legend
-            // Use BME680 for first 5 minutes, then switch to SCD4x
-            if (use_bme680_for_temp_hum) {
-                addLine("BME680", "temperature");
-            } else {
-                addLine("SCD4x", "temperature");
-            }
+            // Climate T/H from BME680 (board-heat compensation); SCD4x is CO2.
+            addLine("BME680", "temperature");
             break;
         case GraphValue::INSIGHT_HUM:
-            // Use BME680 for first 5 minutes, then switch to SCD4x
-            if (use_bme680_for_temp_hum) {
-                addLine("BME680", "humidity");
-            } else {
-                addLine("SCD4x", "humidity");
-            }
+            addLine("BME680", "humidity");
             break;
         case GraphValue::INSIGHT_CO2:
             addLine("SCD4x", "co2");

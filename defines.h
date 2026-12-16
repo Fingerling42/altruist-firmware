@@ -232,6 +232,14 @@ constexpr const unsigned long DURATION_BEFORE_FORCED_RESTART_MS = ONE_DAY_IN_MS 
 
 // STA recovery when home Wi‑Fi is configured but link drops (Urban/Insight).
 constexpr const unsigned long WIFI_STA_PERIODIC_RECONNECT_MS = 18000UL;
+/** connectWifi poll interval (waitForWifiToConnect). */
+constexpr const unsigned long WIFI_CONNECT_POLL_MS = 200UL;
+/** Insight boot: wait ~30 s for saved STA (was 10 s / 50 polls). Mesh/DHCP can be slow after a move. */
+constexpr const unsigned WIFI_INSIGHT_BOOT_CONNECT_POLLS = 150;
+/** Urban boot wait (~15 s). */
+constexpr const unsigned WIFI_URBAN_BOOT_CONNECT_POLLS = 75;
+/** While the setup portal is up, retry the saved SSID this often (AP+STA). */
+constexpr const unsigned long WIFI_PORTAL_SAVED_RETRY_MS = 45000UL;
 /**
  * After we initiate a reconnect attempt, give the stack time to associate / run DHCP.
  */
