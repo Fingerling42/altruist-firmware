@@ -91,8 +91,7 @@ static void fill_sample(JsonDocument &data, struct ProtoSample *s) {
 	s->dest_co2 = dest_of(cfg::share_co2, cfg::encrypt_co2);
 
 	if (s->insight) {
-		/* SCD41 T/H are used only after warmup; until then BME680. */
-		s->temp_from_scd41 = 0;  // Insight: T/H only from BME680
+		s->temp_from_scd41 = data[BME680_SENSOR_NAME]["temperature"].isNull() && !data[SCD4X_SENSOR_NAME]["temperature"].isNull();  // Insight: SCD41 T/H only when BME680 gave none
 		s->has_pressure = json_double(data, BME680_SENSOR_NAME, "pressure", &s->pressure);
 		s->has_co2 = json_double(data, SCD4X_SENSOR_NAME, "co2", &s->co2);
 		if (s->temp_from_scd41) {

@@ -61,6 +61,16 @@ void SCD4xSensor::_fetch(JsonDocument &data) {
         debug_outln_verbose(F("SCD4x humidity: "), String(last_humidity_value));
 
         addValueToJSON(data, F("co2"), last_co2_value, INTL_CO2, F("ppm"));
+        // Insight shows one temperature and humidity, from BME680. SCD41 runs hotter inside
+        // the case, so its T/H are published only as a fallback while BME680 has none.
+        if (data["BME680"]["temperature"].isNull()) {
+            addValueToJSON(data, F("temperature"), last_temerature_value, INTL_TEMPERATURE, F("°C"));
+            addValueToJSON(data, F("humidity"), last_humidity_value, INTL_HUMIDITY, F("%"));
+        } else {
+            JsonObject own = data[SCD4X_SENSOR_NAME];
+            own.remove("temperature");
+            own.remove("humidity");
+        }
 #if defined(ALTRUIST_BUILD_DEBUG)
         serializeJson(data, Serial);
 #endif
