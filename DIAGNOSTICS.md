@@ -118,6 +118,14 @@ are diagnostics, not POST delivery outcomes. Operational LOG uses the distinct
 `connectivity/health_failed` event at Info, without host/payload/response data.
 POST and local send failures use delivery events.
 
+Debug Map attempts and outcomes carry `route=cps` for protobuf, `route=legacy`
+for JSON/CSV or `route=shared` for a preflight failure before route selection.
+One send sequence can include a failed CPS attempt and a legacy fallback.
+On failure, `final=0` means legacy fallback was enabled at that point.
+Wait for another outcome with the same sequence. A success or a failure
+with `final=1` closes the sequence. A server response alone cannot confirm
+that a reading appeared on the map.
+
 PAYLOAD diagnostics contain only channel, encoding, encrypted flag and payload
 length. Sensor samples are not included. Local sensor measurements are emitted
 separately as versioned UART snapshots.

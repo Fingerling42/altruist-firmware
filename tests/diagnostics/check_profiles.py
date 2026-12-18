@@ -146,6 +146,24 @@ class DiagnosticsProfiles(unittest.TestCase):
         self.assertIn('F("health_failed")', health)
         self.assertNotIn("Serial.print", health)
 
+    def test_connectivity_routes_are_explicit_and_debug_only(self):
+        path = ROOT / "apis/robonomics_http_api.cpp"
+        output = preprocess(path, ["ESP32", "ALTRUIST_BUILD_DEBUG"])
+        release = preprocess(path, ["ESP32", "ALTRUIST_FORCE_LOG_LEVEL=5"])
+        for field in ("route=cps", "route=legacy", "route=shared", "final=0", "final=1"):
+            self.assertIn(field, output)
+            self.assertNotIn(field, release)
+        self.assertIn("route == MapRoute::Cps && cfg::map_send_csv", output)
+        legacy = output.index("void RobonomicsHTTPAPI::POSTRequest(const String")
+        cps = output.index("void RobonomicsHTTPAPI::POSTRequest(const uint8_t")
+        for route, code in (("Legacy", output[legacy:cps]), ("Cps", output[cps:])):
+            calls = re.findall(r"logConnectivity(?:Attempt|Success|Failure)\(([^;]+)\);", code)
+            self.assertTrue(calls)
+            self.assertTrue(all("MapRoute::" + route in call for call in calls))
+        self.assertIn('MapRoute::Shared, F("time_not_synced")', output)
+        self.assertIn("MapRoute::Cps, String(protoBuildStatusReason", output)
+        self.assertIn('MapRoute::Legacy, F("encryption_failed")', output)
+
     def test_debug_structured_events(self):
         paths = ["airrohr-firmware.ino", "utils.cpp", "apis/helpers/message_formatter.cpp",
                  "apis/robonomics_http_api.cpp", "apis/robonomics_datalog_api.cpp"]

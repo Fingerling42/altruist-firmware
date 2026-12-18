@@ -11,12 +11,28 @@
 namespace
 {
 
-	void logConnectivityAttempt(uint32_t seq, const String &region, const String &host)
+	enum class MapRoute { Shared, Legacy, Cps };
+
+#if defined(ALTRUIST_BUILD_DEBUG)
+	void logConnectivityRoute(uint32_t seq, MapRoute route, bool failed = false)
+	{
+		Serial.print(seq);
+		Serial.print(route == MapRoute::Cps ? F(" route=cps") :
+				 route == MapRoute::Legacy ? F(" route=legacy") : F(" route=shared"));
+		if (failed)
+		{
+			// A failed CPS send can still be followed by a legacy POST with the same seq.
+			Serial.print(route == MapRoute::Cps && cfg::map_send_csv ? F(" final=0") : F(" final=1"));
+		}
+	}
+#endif
+
+	void logConnectivityAttempt(uint32_t seq, MapRoute route, const String &region, const String &host)
 	{
         logSupportEvent(DEBUG_MIN_INFO, F("connectivity"), F("attempt"));
 #if defined(ALTRUIST_BUILD_DEBUG)
 		Serial.print(F("[CONNECTIVITY] attempt channel=sensors-connectivity seq="));
-		Serial.print(seq);
+		logConnectivityRoute(seq, route);
 		Serial.print(F(" region="));
 		Serial.print(region);
 		Serial.print(F(" host="));
@@ -24,12 +40,12 @@ namespace
 #endif
 	}
 
-	void logConnectivitySuccess(uint32_t seq, const String &host, int code, const String &region)
+	void logConnectivitySuccess(uint32_t seq, MapRoute route, const String &host, int code, const String &region)
 	{
         logSupportEvent(DEBUG_MIN_INFO, F("connectivity"), F("success"), code);
 #if defined(ALTRUIST_BUILD_DEBUG)
 		Serial.print(F("[CONNECTIVITY] success channel=sensors-connectivity seq="));
-		Serial.print(seq);
+		logConnectivityRoute(seq, route);
 		Serial.print(F(" region="));
 		Serial.print(region);
 		Serial.print(F(" host="));
@@ -39,23 +55,23 @@ namespace
 #endif
 	}
 
-	void logConnectivityFailure(uint32_t seq, const String &reason)
+	void logConnectivityFailure(uint32_t seq, MapRoute route, const String &reason)
 	{
         logSupportEvent(DEBUG_ERROR, F("connectivity"), F("local_failure"));
 #if defined(ALTRUIST_BUILD_DEBUG)
 		Serial.print(F("[CONNECTIVITY] failed channel=sensors-connectivity seq="));
-		Serial.print(seq);
+		logConnectivityRoute(seq, route, true);
 		Serial.print(F(" reason="));
 		Serial.println(reason);
 #endif
 	}
 
-	void logConnectivityFailure(uint32_t seq, const String &reason, const String &host, int code, size_t response_len = 0)
+	void logConnectivityFailure(uint32_t seq, MapRoute route, const String &reason, const String &host, int code, size_t response_len = 0)
 	{
         logSupportEvent(DEBUG_ERROR, F("connectivity"), F("send_failed"), code);
 #if defined(ALTRUIST_BUILD_DEBUG)
 		Serial.print(F("[CONNECTIVITY] failed channel=sensors-connectivity seq="));
-		Serial.print(seq);
+		logConnectivityRoute(seq, route, true);
 		Serial.print(F(" reason="));
 		Serial.print(reason);
 		if (host.length() > 0)
@@ -95,7 +111,7 @@ namespace
         logSupportEvent(DEBUG_ERROR, F("connectivity"), F("no_server_available"));
 #if defined(ALTRUIST_BUILD_DEBUG)
 		Serial.print(F("[CONNECTIVITY] failed channel=sensors-connectivity seq="));
-		Serial.print(seq);
+		logConnectivityRoute(seq, MapRoute::Legacy, true);
 		Serial.print(F(" reason=no_server_available region="));
 		Serial.print(region);
 		Serial.print(F(" host="));
@@ -404,7 +420,7 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Send attempt"));
 	if (WiFi.status() != WL_CONNECTED)
 	{
-		logConnectivityFailure(map_send_seq_active, F("wifi_disconnected"));
+		logConnectivityFailure(map_send_seq_active, MapRoute::Shared, F("wifi_disconnected"));
 		debug_outln_verbose(F("[Map] Skipping send: WiFi is disconnected"));
 		is_ok = false;
 		return;
@@ -415,7 +431,7 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	struct tm timeinfo;
 	if (!getLocalTime(&timeinfo))
 	{
-		logConnectivityFailure(map_send_seq_active, F("time_not_synced"));
+		logConnectivityFailure(map_send_seq_active, MapRoute::Shared, F("time_not_synced"));
 		debug_outln_verbose(F("[Map] Skipping send: time not synced yet"));
 		is_ok = false;
 		return;
@@ -448,7 +464,7 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 			protoBuildSignedEnvelope(data, robonomics, proto_envelope, sizeof(proto_envelope), &proto_len);
 		if (proto_status != PROTO_BUILD_OK)
 		{
-			logConnectivityFailure(map_send_seq_active, String(protoBuildStatusReason(proto_status)));
+			logConnectivityFailure(map_send_seq_active, MapRoute::Cps, String(protoBuildStatusReason(proto_status)));
 			debug_outln_error(F("[Map] Proto envelope failed"));
 			want_proto = false;
 			proto_len = 0;
@@ -484,7 +500,7 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 
 	if (want_csv && !formatDataToSend(data_to_send, data))
 	{
-		logConnectivityFailure(map_send_seq_active, F("encryption_failed"));
+		logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("encryption_failed"));
 		debug_outln_error(F("[Map] Payload encryption failed"));
 		want_csv = false;
 		if (!want_proto)
@@ -558,7 +574,7 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 
 	if (WiFi.status() != WL_CONNECTED)
 	{
-		logConnectivityFailure(map_send_seq_active, F("wifi_disconnected"));
+		logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("wifi_disconnected"));
 	}
 	else if (want_csv)
 	{
@@ -628,13 +644,13 @@ void RobonomicsHTTPAPI::POSTRequest(const String &data, const String &host)
 	int result = 0;
 	if (WiFi.status() != WL_CONNECTED)
 	{
-		logConnectivityFailure(map_send_seq_active, F("wifi_disconnected"));
+		logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("wifi_disconnected"));
 		debug_outln_verbose(F("[Map] POST skipped: WiFi disconnected"));
 		debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] skipped: wifi disconnected"));
 		return;
 	}
 	const String &s_Host = host;
-	logConnectivityAttempt(map_send_seq_active, current_reg, s_Host);
+	logConnectivityAttempt(map_send_seq_active, MapRoute::Legacy, current_reg, s_Host);
 	String s_url(FPSTR(URL_ROBONOMICS));
 	debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] POST to ") + s_Host + ":" + String(PORT_ROBONOMICS) + s_url);
 	mapResetHttpClient(_client);
@@ -648,21 +664,21 @@ void RobonomicsHTTPAPI::POSTRequest(const String &data, const String &host)
 		result = _http.POST(data);
 		if (result >= HTTP_CODE_OK && result <= HTTP_CODE_ALREADY_REPORTED)
 		{
-			logConnectivitySuccess(map_send_seq_active, s_Host, result, current_reg);
+			logConnectivitySuccess(map_send_seq_active, MapRoute::Legacy, s_Host, result, current_reg);
 			debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] OK, POST succeeded -> ") + s_Host);
 			is_ok = true;
 		}
 		else if (result >= HTTP_CODE_BAD_REQUEST)
 		{
 			String response_body = _http.getString();
-			logConnectivityFailure(map_send_seq_active, F("http_error"), s_Host, result, response_body.length());
+			logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("http_error"), s_Host, result, response_body.length());
 			debug_outln_verbose(F("[Map] FAILED: server returned HTTP error"));
 			debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] HTTP code: ") + String(result));
 			debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Response body: ") + response_body);
 		}
 		else
 		{
-			logConnectivityFailure(map_send_seq_active, F("http_connection_error"), s_Host, result);
+			logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("http_connection_error"), s_Host, result);
 			debug_outln_verbose(F("[Map] FAILED: HTTP error (connection/timeout)"));
 			debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Error code: ") + String(result));
 			debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Details: ") + HTTPClient::errorToString(result));
@@ -671,7 +687,7 @@ void RobonomicsHTTPAPI::POSTRequest(const String &data, const String &host)
 	}
 	else
 	{
-		logConnectivityFailure(map_send_seq_active, F("http_begin_failed"), s_Host, result);
+		logConnectivityFailure(map_send_seq_active, MapRoute::Legacy, F("http_begin_failed"), s_Host, result);
 		debug_outln_verbose(F("[Map] FAILED: could not begin HTTP connection"));
 		debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Host: ") + s_Host);
 	}
@@ -681,24 +697,24 @@ void RobonomicsHTTPAPI::POSTRequest(const uint8_t *data, size_t len, const Strin
 {
 	if (!data || len == 0)
 	{
-		logConnectivityFailure(map_send_seq_active, F("payload_empty"));
+		logConnectivityFailure(map_send_seq_active, MapRoute::Cps, F("payload_empty"));
 		return;
 	}
 	if (WiFi.status() != WL_CONNECTED)
 	{
-		logConnectivityFailure(map_send_seq_active, F("wifi_disconnected"));
+		logConnectivityFailure(map_send_seq_active, MapRoute::Cps, F("wifi_disconnected"));
 		debug_outln_verbose(F("[Map] POST skipped: WiFi disconnected"));
 		return;
 	}
 	ProtoHttpTarget target;
 	if (!parseProtoHttpTarget(host, &target))
 	{
-		logConnectivityFailure(map_send_seq_active, F("bad_proto_url"));
+		logConnectivityFailure(map_send_seq_active, MapRoute::Cps, F("bad_proto_url"));
 		debug_outln_verbose(F("[Map] Proto URL parse failed: "), host);
 		return;
 	}
 	const String target_log = target.host + ':' + String(target.port) + target.path;
-	logConnectivityAttempt(map_send_seq_active, current_reg, target_log);
+	logConnectivityAttempt(map_send_seq_active, MapRoute::Cps, current_reg, target_log);
 	debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] PROTO POST ") + target_log +
 			    F(" bytes=") + String(len) + (target.tls ? F(" tls") : F("")));
 	mapResetHttpClient(_client);
@@ -750,19 +766,19 @@ void RobonomicsHTTPAPI::POSTRequest(const uint8_t *data, size_t len, const Strin
 		result = _http.POST(const_cast<uint8_t *>(data), len);
 		if (result >= HTTP_CODE_OK && result <= HTTP_CODE_ALREADY_REPORTED)
 		{
-			logConnectivitySuccess(map_send_seq_active, target_log, result, current_reg);
+			logConnectivitySuccess(map_send_seq_active, MapRoute::Cps, target_log, result, current_reg);
 			debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] OK, PROTO POST -> ") + target_log);
 			is_ok = true;
 		}
 		else if (result >= HTTP_CODE_BAD_REQUEST)
 		{
 			String response_body = _http.getString();
-			logConnectivityFailure(map_send_seq_active, F("http_error"), target_log, result, response_body.length());
+			logConnectivityFailure(map_send_seq_active, MapRoute::Cps, F("http_error"), target_log, result, response_body.length());
 			debug_outln_info(F("[Map] PROTO HTTP error: "), String(result) + F(" ") + response_body);
 		}
 		else
 		{
-			logConnectivityFailure(map_send_seq_active, F("http_connection_error"), target_log, result);
+			logConnectivityFailure(map_send_seq_active, MapRoute::Cps, F("http_connection_error"), target_log, result);
 			debug_outln_verbose(F("[Map] FAILED: HTTP error (connection/timeout)"));
 			debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Error code: ") + String(result));
 			debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Details: ") + HTTPClient::errorToString(result));
@@ -771,7 +787,7 @@ void RobonomicsHTTPAPI::POSTRequest(const uint8_t *data, size_t len, const Strin
 	}
 	else
 	{
-		logConnectivityFailure(map_send_seq_active, F("http_begin_failed"), target_log, result);
+		logConnectivityFailure(map_send_seq_active, MapRoute::Cps, F("http_begin_failed"), target_log, result);
 		debug_outln_verbose(F("[Map] FAILED: could not begin HTTP connection"));
 		debug_outln_verbose(String(F("[Map#")) + String(map_send_seq_active) + F("] Host: ") + target_log);
 	}
