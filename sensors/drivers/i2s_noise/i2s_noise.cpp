@@ -48,6 +48,13 @@ uart_v2::Probe &i2sDebugProbe() {
   static uart_v2::Probe probe;
   return probe;
 }
+
+static void recordSetupFailure(const char *reason) {
+  auto &probe = i2sDebugProbe();
+  probe.bytes = 0;
+  probe.hasSignal = false;
+  probe.record(static_cast<uint64_t>(esp_timer_get_time()) / 1000, false, false, reason);
+}
 #endif
 
 bool initI2sSound() {
@@ -57,15 +64,15 @@ bool initI2sSound() {
 bool fetchSensorI2sSound(uint8_t *max_noise, float *mean_noise) {
   if (!initI2sSound()) {
 #if defined(ALTRUIST_BUILD_DEBUG)
-    auto &probe = i2sDebugProbe();
-    probe.bytes = 0;
-    probe.hasSignal = false;
-    probe.record(static_cast<uint64_t>(esp_timer_get_time()) / 1000, false, false, "init_failed");
+    recordSetupFailure("init_failed");
 #endif
     return false;
   }
   if (!soundSensor.running()) {
     if (!soundSensor.start()) {
+#if defined(ALTRUIST_BUILD_DEBUG)
+      recordSetupFailure("read_failed");
+#endif
       soundSensor.disable();
       return false;
     }

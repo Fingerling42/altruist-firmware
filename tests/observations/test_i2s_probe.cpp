@@ -27,6 +27,7 @@ int main() {
   installError = -1; read("init_failed", false, false); installError = 0;
   pinError = -2; read("init_failed", false, false); pinError = 0;
   startError = -3; read("read_failed", false, false); startError = 0;
+  CHECK(i2sDebugProbe().error == -3 && !i2sDebugProbe().hasSignal);
   readError = -4; read("read_failed", false, false); readError = 0;
   readBytes = 0; read("short_read", false, false);
   readBytes = 100; read("short_read", false, false);
@@ -35,6 +36,9 @@ int main() {
   samplePattern = 1; read("no_activity", true, false);
   samplePattern = 3; read("no_activity", true, false);
   samplePattern = 2; read("activity", true, true);
+  startError = -7; read("read_failed", false, false); startError = 0;
+  CHECK(i2sDebugProbe().error == -7 && i2sDebugProbe().bytes == 0);
+  CHECK(!i2sDebugProbe().hasSignal && i2sDebugProbe().lastActivity < fakeNow);
   readError = -5; read("read_failed", false, false); readError = 0;
   read("activity", true, true);
   CHECK(i2sDebugProbe().lastActivity == fakeNow);
