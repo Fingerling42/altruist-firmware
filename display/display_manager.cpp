@@ -675,15 +675,11 @@ void DisplayManager::process(button_pressed_t &btn_press) {
         if (s_analytics_page_flip_ms == 0) {
             s_analytics_page_flip_ms = millis();
         } else if ((int32_t)(millis() - s_analytics_page_flip_ms) >= (int32_t)ANALYTICS_PAGE_FLIP_MS) {
-            if (analyticsNightSubpageStep(1)) {
-                // Last page: stay (timer does not leave screens). Restart so we do not spin.
-                s_analytics_page_flip_ms = millis();
-            } else {
-                s_analytics_page_flip_ms = millis();
-                force_full_refresh = true;
-                analytics_refresh_cycle_pos = 0;
-                refresh_now = true;
-            }
+            analyticsNightSubpageAutoFlip();
+            s_analytics_page_flip_ms = millis();
+            force_full_refresh = true;
+            analytics_refresh_cycle_pos = 0;
+            refresh_now = true;
         }
     } else {
         s_analytics_page_flip_ms = 0;

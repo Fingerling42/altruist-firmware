@@ -1214,6 +1214,13 @@ bool analyticsNightSubpageStep(int dir) {
     return false;
 }
 
+void analyticsNightSubpageAutoFlip() {
+    if (!analyticsNightPagerEnabled() || kNightSubpageCount == 0) {
+        return;
+    }
+    g_night_subpage = (uint8_t)((g_night_subpage + 1u) % kNightSubpageCount);
+}
+
 void analyticsNightSubpageOnEnter(bool from_main) {
     if (!analyticsNightPagerEnabled()) {
         g_night_subpage = 0;
@@ -3000,7 +3007,9 @@ static void drawNightCo2Curve12h(int content_left, int content_top, int content_
 
     float ymin = voc_page ? 0.0f : 400.0f;
     float ymax = voc_page ? kVocYMaxFloor : 1600.0f;
-    if (max_ppm > ymax - 80.0f) {
+    // VOC: keep 0–500 so 50–150 hours have height. A single 744 peak is the
+    // hero number + clipped gray cap, not a scale that flattens the night.
+    if (!voc_page && max_ppm > ymax - 80.0f) {
         ymax = max_ppm + 200.0f;
     }
     if (ymax < thr + 80.0f) {
