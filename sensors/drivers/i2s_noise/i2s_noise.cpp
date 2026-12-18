@@ -86,6 +86,16 @@ bool fetchSensorI2sSound(uint8_t *max_noise, float *mean_noise) {
 
   aMeasurement.update(energy);
   aMeasurement.calculate();
+  soundSensor.stop();
+  soundSensor.disable();
+
+  // Zero energy yields -inf. Neither output may be cast to an unsigned
+  // integer until both levels are finite and representable.
+  if (!isfinite(aMeasurement.avg) || !isfinite(aMeasurement.max) ||
+      aMeasurement.avg < 0 || aMeasurement.max < 0 ||
+      aMeasurement.avg >= 256 || aMeasurement.max >= 256) {
+    return false;
+  }
 
   if (mean_noise) {
     *mean_noise = aMeasurement.avg;
@@ -93,8 +103,6 @@ bool fetchSensorI2sSound(uint8_t *max_noise, float *mean_noise) {
   if (max_noise) {
     *max_noise = static_cast<uint8_t>(aMeasurement.max);
   }
-  soundSensor.stop();
-  soundSensor.disable();
   return true;
 }
 

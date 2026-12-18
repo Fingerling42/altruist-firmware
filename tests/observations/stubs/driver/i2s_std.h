@@ -40,7 +40,7 @@ inline int i2s_channel_read(i2s_chan_handle_t rx, void *buffer, size_t size, siz
   auto *samples = static_cast<int32_t *>(buffer);
   for (size_t i = 0; i < size / sizeof(int32_t); ++i)
     samples[i] = samplePattern == 0 ? 0 : samplePattern == 1 ? 256 :
-      samplePattern == 2 ? (i % 2 ? 512 : -512) : (i % 2 ? 2147483392 : INT32_MIN);
+      samplePattern == 2 ? (i % 16 < 8 ? 131072 : -131072) : (i % 2 ? 2147483392 : INT32_MIN);
   *read = readBytes;
   return readError;
 }

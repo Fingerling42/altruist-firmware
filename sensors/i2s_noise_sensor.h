@@ -17,6 +17,7 @@ private:
     uart_v2::Noise debugNoiseState;
 #endif
     void _fetch(JsonDocument &data) override;
+    bool readBlock(float &db_mean);
     bool is_SDS_running = false;
     uint8_t last_value_DBMETER = 0;
     uint8_t last_value_DBMETER_max = 0;

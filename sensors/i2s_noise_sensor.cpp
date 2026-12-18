@@ -13,25 +13,50 @@ I2SNoiseSensor::I2SNoiseSensor(unsigned long sending_timeout)
     sensor_name = I2S_NOISE_SENSOR_NAME;
 #if defined(ALTRUIST_BUILD_DEBUG)
     debugNoise = &debugNoiseState;
-    debugSetProbe(i2sDebugProbe());
 #endif
+}
+
+bool I2SNoiseSensor::readBlock(float &db_mean) {
+    bool ok = fetchSensorI2sSound(&last_value_DBMETER, &db_mean);
+#if defined(ALTRUIST_BUILD_DEBUG)
+    const auto &probe = i2sDebugProbe();
+    const uint64_t now = debugNowMs();
+    ok = ok && probe.error == 0 && strcmp(probe.result, "activity") == 0;
+    if (debugPrepared && !ok) {
+        const char *reason = "i2s_read_failed";
+        if (!debugFetching || strcmp(probe.result, "init_failed") == 0) reason = "i2s_init_failed";
+        else if (strcmp(probe.result, "short_read") == 0) reason = "i2s_short_read";
+        else if (strcmp(probe.result, "no_activity") == 0) reason = "i2s_no_activity";
+        else if (probe.error == 0 && strcmp(probe.result, "activity") == 0)
+            reason = "invalid_numeric";
+        debugTelemetry.complete(now, 1, 1, reason);
+    }
+#endif
+    if (!i2sNoiseShouldUpdateAggregates(is_SDS_running, ok)) return false;
+    if (last_value_DBMETER > last_value_DBMETER_max)
+        last_value_DBMETER_max = last_value_DBMETER;
+    last_value_DBMETER_sum += (uint32_t)db_mean;
+    last_value_DBMETER_count++;
+    last_value_DBMETER_mean = (float)last_value_DBMETER_sum / (float)last_value_DBMETER_count;
+#if defined(ALTRUIST_BUILD_DEBUG)
+    if (debugPrepared) {
+        // One completed block advances both running aggregates, independently
+        // of the UART publication interval and the 300 s rate windows.
+        debugNoise->successfulBlock(now);
+        debugTelemetry.complete(now, 1, 0);
+        debugMetrics[0].update((uint8_t)last_value_DBMETER_mean, now);
+        debugMetrics[1].update(last_value_DBMETER_max, now);
+    }
+#endif
+    return true;
 }
 
 bool I2SNoiseSensor::begin() {
     float db_mean = 0;
-    const bool ok = fetchSensorI2sSound(&last_value_DBMETER, &db_mean);
-#if defined(ALTRUIST_BUILD_DEBUG)
-    debugSetProbe(i2sDebugProbe());
-#endif
+    const bool ok = readBlock(db_mean);
     last_send_time = millis();
     debug_outln_info(F("I2S Noise Sensor started with fetch interval (sec): "), String(sending_timeout/1000));
-    if (ok) {
-        last_value_DBMETER_max = last_value_DBMETER;
-        last_value_DBMETER_sum += (uint32_t)db_mean;
-        last_value_DBMETER_count++;
-        last_value_DBMETER_mean = db_mean;
-    } else {
-        debugReadingError("i2s_init_failed");
+    if (!ok) {
         logSupportEvent(DEBUG_ERROR, F("sensor"), F("i2s_init_failed"));
     }
     // Stay in activeSensors so a failed first read can recover (#195).
@@ -40,27 +65,16 @@ bool I2SNoiseSensor::begin() {
 
 void I2SNoiseSensor::_fetch(JsonDocument &data) {
 	debug_outln_verbose(FPSTR(DBG_TXT_START_READING), sensor_name);
-    float db_mean = 0;
 	if (is_SDS_running) {
 		debug_outln_verbose(F("Don't measure noise: SDS is running"));
         return;
 	}
 
-	const bool acq_ok = fetchSensorI2sSound(&last_value_DBMETER, &db_mean);
-#if defined(ALTRUIST_BUILD_DEBUG)
-	debugSetProbe(i2sDebugProbe());
-#endif
-	if (!i2sNoiseShouldUpdateAggregates(is_SDS_running, acq_ok)) {
+    float db_mean = 0;
+	if (!readBlock(db_mean)) {
 		debug_outln_verbose(F("I2S noise: acquisition failed, keep last values"));
 		return;
 	}
-
-	if (last_value_DBMETER > last_value_DBMETER_max) {
-		last_value_DBMETER_max = last_value_DBMETER;
-	}
-	last_value_DBMETER_sum += (uint32_t)db_mean;
-	last_value_DBMETER_count++;
-	last_value_DBMETER_mean = (float)last_value_DBMETER_sum / (float)last_value_DBMETER_count;
 
     uint8_t last_value_DBMETER_mean_round = (uint8_t)last_value_DBMETER_mean;
     addValueToJSON(data, F("noiseMax"), last_value_DBMETER_max, INTL_NOISE_MAX, F("dBA"));

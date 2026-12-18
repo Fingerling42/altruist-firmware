@@ -148,20 +148,23 @@ use two completed 300-second active windows and a current window; only the
 bounded 20-second allowance per actual SDS cycle can be excluded. Blocking
 worker operations may delay publication; intervals are rate limits, not deadlines.
 
-BME680 gas and ICS43434 currently declare acquisition-only `probes` in the same
-snapshot. They report raw gas transfer/status/resistance, or I²S result/byte
-count/raw signal extrema. Their measurement counters and identities remain zero
-and values null with `waiting/driver_unverified`. A complete varying I²S block
-and new nonzero gas data demonstrate activity without certifying calibrated noise
-or valid gas/VOC measurements. Probe collection does not alter driver acceptance,
-FFT/calibration, aggregate reset behavior or API/uplink/SD values.
+Use the full Urban profile for ICS43434. Each successful I²S block advances
+`main.ok_total`, noise block statistics and both running dBA aggregates
+(`noiseAvg`, `noiseMax`) with one completion time. The first reading during
+initialization counts. Snapshots can skip intermediate identities. Resetting
+the send aggregate never resets the UART counters. SDS pauses add no cycles.
+The debug sensor requires a complete, varying block with at least one sample
+off the rails. Failed starts, short reads, inactive input and unusable numeric
+results keep the previous successful identities and record a failed cycle.
+Neither build converts non-finite or out-of-range levels to unsigned readings.
+Numerical readings alone do not verify calibration or acoustic coupling.
 
-The tester requires an explicitly selected activity profile to accept these
-channels with WARN; ordinary full acceptance rejects acquisition-only evidence.
-New activity after capture baseline is required. Full measurement checks remain
-in force for all other channels. Detailed probe schema and limitations belong to
-the tester `docs/sensor-log-patterns.md`, section "Acquisition probes and limited
-activity profiles".
+BME680 gas declares an acquisition-only `probes.gas` object with raw transfer
+status and resistance. Gas/VOC measurement counters and identities remain zero
+and values null with `waiting/driver_unverified`. Select the Insight activity
+profile explicitly. The tester checks new activity after the capture baseline
+and reports both gas flags separately. Activity gives at most WARN and cannot
+certify VOC. All other channels retain full measurement checks.
 
 Up to 16 metrics and 8192 serialized UTF-8 bytes per line are supported. A
 8192-byte temporary JSON pool on ESP32 is checked independently from serialized length;

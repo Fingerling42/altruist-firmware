@@ -179,7 +179,8 @@ public:
       debugAddMetric("noiseAvg", "dBA"); debugAddMetric("noiseMax", "dBA");
       *debugNoise = uart_v2::Noise(debugNowMs());
       debugNoiseObserver() = this;
-      debugTelemetry.setState(0, uart_v2::State::Waiting, "driver_unverified");
+      debugTelemetry.setState(0, uart_v2::State::Waiting,
+                              debugProbe ? "driver_unverified" : "awaiting_block");
     } else if (debugKind == Kind::Sds) {
       debugAddMetric("P1", "µg/m³"); debugAddMetric("P2", "µg/m³");
     } else {

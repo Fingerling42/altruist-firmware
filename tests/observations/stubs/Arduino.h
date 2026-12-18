@@ -36,6 +36,10 @@ public:
 class StringSumHelper : public String {};
 extern uint64_t fakeNow;
 inline unsigned long millis() { return static_cast<unsigned long>(fakeNow); }
+inline unsigned long msSince(unsigned long since) { return millis() - since; }
+#define debug_outln_info(...) ((void)0)
+#define debug_outln_verbose(...) ((void)0)
+#define logSupportEvent(...) ((void)0)
 struct FakeSerial {
   void printf(const char *, ...) {}
   void println() {}
