@@ -485,9 +485,9 @@ void BME680Sensor::persistVocDay() {
 // headroom. R_clean may rise at most 2% per unix day toward that target so a
 // newly clean occupied hour does not snap the next day's ppb up; it falls
 // immediately if the occupied peak drops. Wide-open (~outdoor, CO2 below the
-// threshold) stays in the ring but is not the peak. Occupied live values
-// are not shown on the 5 ppb floor (kAbcMinOccupiedPpb). Current hour
-// excluded. Persist /voc_abc.bin. Do not delete on OTA.
+// threshold) stays in the ring but is not the peak. Live ppb is vs R_clean
+// (floor 5); do not pin occupied hours to a constant 50 — that looked stuck.
+// Current hour excluded. Persist /voc_abc.bin. Do not delete on OTA.
 //
 // Scale: 0–10000 ppb, Good <250 / Elevated 250–2000 / High ≥2000.
 // Relative MOS equivalent, not lab TVOC. Logarithmic:
@@ -504,8 +504,6 @@ static constexpr float kAbcHumSlope = 0.03f;
 static constexpr float kAbcLnGain = 2498.8f; // (250 / ln(1.08))
 static constexpr uint16_t kAbcMaxPpb = 10000;
 static constexpr uint16_t kAbcMinPpb = 5;
-/** Lived-in room (CO2 above aired): do not display the 5 ppb floor. */
-static constexpr uint16_t kAbcMinOccupiedPpb = 50;
 static constexpr uint16_t kAbcGoodPpb = 250;
 static constexpr uint16_t kAbcPoorPpb = 2000;
 static constexpr float kAbcSmooth = 0.70f; // was 0.45
@@ -814,6 +812,7 @@ uint16_t BME680Sensor::abcToPpb(float r_comp, float r_clean) const {
 }
 
 void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
+    (void)fresh_air;
     if (cooling) {
         return;
     }
@@ -834,26 +833,6 @@ void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
     if (raw < kAbcMinPpb) {
         raw = kAbcMinPpb;
     }
-    // Occupied but cleaner than the 48 h peak: do not stick on a constant.
-    // ppb vs this hour's own max so people / MOS noise still move the number.
-    if (!fresh_air && raw < kAbcMinOccupiedPpb) {
-        float local_ref = (float)abc_cur_max;
-        if (local_ref < r_comp) {
-            local_ref = r_comp;
-        }
-        if (local_ref <= 0.0f) {
-            local_ref = r_comp;
-        }
-        local_ref *= 1.02f;
-        uint16_t local = abcToPpb(r_comp, local_ref);
-        if (local < kAbcMinOccupiedPpb) {
-            local = kAbcMinOccupiedPpb;
-        }
-        if (local >= kAbcGoodPpb) {
-            local = kAbcGoodPpb - 1;
-        }
-        raw = local;
-    }
     voc_ppb_raw = raw;
     if (!voc_ppb_smooth) {
         voc_ppb_f = (float)raw;
@@ -864,9 +843,6 @@ void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
     voc_ppb = (uint16_t)(voc_ppb_f + 0.5f);
     if (voc_ppb < kAbcMinPpb) {
         voc_ppb = kAbcMinPpb;
-    }
-    if (!fresh_air && voc_ppb < kAbcMinOccupiedPpb) {
-        voc_ppb = kAbcMinOccupiedPpb;
     }
     if (voc_ppb > kAbcMaxPpb) {
         voc_ppb = kAbcMaxPpb;

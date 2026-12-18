@@ -96,6 +96,8 @@ void showAnalyticsPage(UBYTE *BlackImage, const analytics_screen_values_t &value
 bool analyticsNightPagerEnabled();
 /** Step CO2 ↔ VOC. true = already at that edge (caller should leave the screen). */
 bool analyticsNightSubpageStep(int dir);
+/** Timer: wrap CO2 → VOC → CO2. Does not leave the screen. */
+void analyticsNightSubpageAutoFlip();
 void analyticsNightSubpageOnEnter(bool from_main);
 /** Clear PM2.5/noise night buckets that came from Urban (when switching to standalone). */
 void analyticsClearUrbanNightHistory();
