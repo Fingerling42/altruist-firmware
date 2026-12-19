@@ -330,10 +330,16 @@ def main():
 
     measured = [json.loads(row) for row in streams["measured_i2s"]]
     assert len(measured) == 7
+    previous = 0
     for row, count in zip(measured, (1, 2, 2, 2, 2, 2, 3), strict=True):
         meta = row["_observations"]
         assert "probes" not in meta
         assert int(meta["noise"]["successful_blocks_total"]) == count
+        interval = meta["noise"]["interval"]
+        blocks = count - previous
+        assert int(interval["successful_blocks"]) == blocks
+        assert 20 * blocks <= int(interval["level_sum_dba"]) <= 130 * blocks
+        previous = count
         for name in ("noiseAvg", "noiseMax"):
             metric = row["ICS43434"][name]
             assert metric["units"] == "dBA" and 20 <= metric["value"] <= 130

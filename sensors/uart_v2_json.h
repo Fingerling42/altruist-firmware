@@ -114,6 +114,8 @@ inline void writeNoise(JsonObject out, const Noise &n) {
   JsonObject interval = out.createNestedObject("interval");
   integer(interval, "start_ms", n.intervalStart);
   integer(interval, "end_ms", n.now);
+  integer(interval, "successful_blocks", n.intervalBlocks);
+  integer(interval, "level_sum_dba", n.intervalLevelSum);
   integer(interval, "max_gap_active_ms", n.maxGap);
   integer(interval, "max_gap_end_ms", n.maxGapEnd);
   integer(interval, "open_gap_active_ms", n.openGap());

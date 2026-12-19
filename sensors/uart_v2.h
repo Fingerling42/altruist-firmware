@@ -70,6 +70,7 @@ struct Noise {
   uint64_t pauseBudget = 0;
   bool paused = false, hasPause = false, cycleHasPause = false;
   uint64_t intervalStart = 0, maxGap = 0, maxGapEnd = 0;
+  uint64_t intervalBlocks = 0, intervalLevelSum = 0;
   Window current, windows[2];
   size_t windowCount = 0;
 
@@ -154,8 +155,10 @@ struct Noise {
     return true;
   }
 
-  bool successfulBlock(uint64_t time) {
+  bool successfulBlock(uint64_t time, uint8_t level) {
     if (!advance(time)) return false;
+    ++intervalBlocks;
+    intervalLevelSum += level;
     ++blocks;
     ++current.blocks;  // A block completing on a boundary belongs to the new window.
     lastOk = time;
@@ -166,6 +169,7 @@ struct Noise {
 
   void formedSnapshot() {
     intervalStart = now;
+    intervalBlocks = intervalLevelSum = 0;
     maxGap = openGap();
     maxGapEnd = now;
   }

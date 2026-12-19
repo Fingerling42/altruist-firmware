@@ -42,7 +42,7 @@ bool I2SNoiseSensor::readBlock(float &db_mean) {
     if (debugPrepared) {
         // One completed block advances both running aggregates, independently
         // of the UART publication interval and the 300 s rate windows.
-        debugNoise->successfulBlock(now);
+        debugNoise->successfulBlock(now, static_cast<uint8_t>(db_mean));
         debugTelemetry.complete(now, 1, 0);
         debugMetrics[0].update((uint8_t)last_value_DBMETER_mean, now);
         debugMetrics[1].update(last_value_DBMETER_max, now);

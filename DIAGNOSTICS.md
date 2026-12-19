@@ -194,6 +194,11 @@ Use the full Urban profile for ICS43434. Each successful I²S block advances
 (`noiseAvg`, `noiseMax`) with one completion time. The first reading during
 initialization counts. Snapshots can skip intermediate identities. Resetting
 the send aggregate never resets the UART counters. SDS pauses add no cycles.
+For a shared sound check, `noise.interval` reports `successful_blocks` and
+`level_sum_dba`, the sum of the same integer block levels used for noiseAvg.
+Both restart at each formed snapshot, independently of sends and rate windows.
+Divide only for nonempty intervals. This relative response indicator is an
+arithmetic mean of block levels, not an energy-equivalent sound level.
 The debug sensor requires a complete, varying block with at least one sample
 off the rails. Failed starts, short reads, inactive input and unusable numeric
 results keep the previous successful identities and record a failed cycle.
