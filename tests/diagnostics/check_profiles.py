@@ -164,6 +164,15 @@ class DiagnosticsProfiles(unittest.TestCase):
         self.assertIn("MapRoute::Cps, String(protoBuildStatusReason", output)
         self.assertIn('MapRoute::Legacy, F("encryption_failed")', output)
 
+    def test_csv_readback_only_runs_in_debug(self):
+        path = ROOT / "sd_card/sd_card.cpp"
+        debug = preprocess(path, ["ESP32", "USE_SD_CARD", "ALTRUIST_BUILD_DEBUG"])
+        release = preprocess(path, ["ESP32", "USE_SD_CARD", "ALTRUIST_FORCE_LOG_LEVEL=5"])
+        for marker in ("verifyCsvAppend", "csv_verified", "csv_readback_failed"):
+            self.assertIn(marker, debug)
+            self.assertNotIn(marker, release)
+        self.assertIn("file.println(values)", release)
+
     def test_debug_structured_events(self):
         paths = ["airrohr-firmware.ino", "utils.cpp", "apis/helpers/message_formatter.cpp",
                  "apis/robonomics_http_api.cpp", "apis/robonomics_datalog_api.cpp"]

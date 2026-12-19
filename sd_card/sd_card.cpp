@@ -3,6 +3,9 @@
 #include "sd_card.h"
 #include "../defines.h"
 #include "../utils.h"
+#if defined(ALTRUIST_BUILD_DEBUG)
+#include "csv_readback.h"
+#endif
 #include <algorithm>
 
 bool sdCardLockWithYield(uint32_t total_timeout_ms);
@@ -395,6 +398,9 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
         }
     }
 
+#if defined(ALTRUIST_BUILD_DEBUG)
+    const size_t before = file.size();
+#endif
     if (write_header) {
         for (const auto &kv : fields) {
             header += ",";
@@ -410,17 +416,29 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
         }
     }
 
-    if (file.println(values)) {
+    const size_t written = file.println(values);
+    file.close();
+    if (written) {
         debug_outln_verbose(F("[SDCardLogger] Logged to: "), fullPath);
         debug_outln_verbose(F("[SDCardLogger] Data: "), values);
         g_sd_csv_write_ok++;
+#if defined(ALTRUIST_BUILD_DEBUG)
+        // The SD lock still covers this append. Do not copy CSV contents to the event.
+        File check = SD.open(fullPath, FILE_READ);
+        const bool verified = check && verifyCsvAppend(check, before, header, write_header, values);
+        check.close();
+        if (verified) {
+            logSubsystemEvent(F("event"), F("sd"), F("csv_verified"), String(F("sensor=")) + sensorName);
+        } else {
+            logSubsystemError(F("sd"), F("csv_readback_failed"), String(F("sensor=")) + sensorName);
+        }
+#endif
     } else {
         debug_outln_info(F("[SDCardLogger] Can't write data: "));
         logSubsystemError(F("sd"), F("csv_data_write_failed"), String(F("path=")) + fullPath + F(" sensor=") + sensorName);
         incrementSDWriteError();
         g_sd_csv_write_fail++;
     }
-    file.close();
 }
 
 

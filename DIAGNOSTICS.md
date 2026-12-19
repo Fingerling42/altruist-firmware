@@ -130,6 +130,14 @@ PAYLOAD diagnostics contain only channel, encoding, encrypted flag and payload
 length. Sensor samples are not included. Local sensor measurements are emitted
 separately as versioned UART snapshots.
 
+Debug firmware with SD logging reopens a sensor CSV after an append while
+holding the SD lock. It checks the size change, row boundary, new header
+if written and the exact row bytes. A match emits `[SUBSYSTEM] event
+subsystem=sd reason=csv_verified sensor=...`. A failed read or mismatch emits
+an error with `reason=csv_readback_failed`. Neither event includes the row.
+This tests immediate readback. It cannot establish persistence across power
+loss, the accuracy of the measurement or the integrity of older rows.
+
 ## Versioned sensor UART snapshots
 
 Debug emits a separate per-physical-sensor UART JSON snapshot with root
