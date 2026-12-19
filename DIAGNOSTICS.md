@@ -102,7 +102,7 @@ Local debug JSON carries standard Urban/Insight readings, including
 BME680 `voc_ppb`, VOC index/level/count and gas resistance/baseline, before uplink
 selection. `voc_ppb` is an integer relative MOS/ABC scale, 0–10000 with JSON
 unit `ppb`, not laboratory TVOC. Constant zero or nonzero values are valid;
-`voc_level=-1` signals an invalid gas reading. Successful protobuf skips legacy
+`voc_level=-1` means the estimate is unavailable. Successful protobuf skips legacy
 PAYLOAD but does not eliminate local JSON.
 Versioned UART snapshots add measurement identity, timing and device context for
 late attachment. Release emits no periodic HEALTH or sensor measurements.
@@ -175,12 +175,17 @@ results keep the previous successful identities and record a failed cycle.
 Neither build converts non-finite or out-of-range levels to unsigned readings.
 Numerical readings alone do not verify calibration or acoustic coupling.
 
-BME680 gas declares an acquisition-only `probes.gas` object with raw transfer
-status and resistance. Gas/VOC measurement counters and identities remain zero
-and values null with `waiting/driver_unverified`. Select the Insight activity
-profile explicitly. The tester checks new activity after the capture baseline
-and reports both gas flags separately. Activity gives at most WARN and cannot
-certify VOC. All other channels retain full measurement checks.
+BME680 reports two channels per acquisition. A failed transfer fails both.
+Missing gas-valid (0x20), heater-stable (0x10) or positive resistance fails
+only gas. After the first cycle, `_observations.gas_reading` records raw
+`status`, `resistance` (decimal ohms), driver `error` and the VOC calculation
+state. Successful gas cycles refresh resistance, baseline and the daily spike
+count. Only `voc=updated` advances the three identities for ppb, index and
+level. With no reference (`warming`) or a temperature drop (`cooling`), they
+stay null until first calculated, then retain their last values and times.
+Failed cycles (`unavailable`) preserve previous readings. Use the full
+Insight profile. This checks fresh calculations without certifying gas
+accuracy or long-term baseline quality.
 
 Up to 16 metrics and 8192 serialized UTF-8 bytes per line are supported. A
 8192-byte temporary JSON pool on ESP32 is checked independently from serialized length;

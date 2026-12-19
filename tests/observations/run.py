@@ -304,6 +304,30 @@ def main():
     assert probe["probes"]["main"]["attempts_total"] == "1212"
     assert probe["probes"]["main"]["activity_total"] == "1211"
 
+    gas = [json.loads(row) for row in streams["measured_gas"]]
+    assert len(gas) == 11
+    for row, env_seq, gas_seq, voc_seq in zip(
+        gas,
+        (0, 1, 2, 3, 4, 5, 6, 7, 7, 8, 9),
+        (0, 1, 2, 3, 3, 3, 3, 3, 3, 4, 5),
+        (0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 3),
+        strict=True,
+    ):
+        meta = row["_observations"]
+        assert "probes" not in meta
+        assert int(meta["channels"]["environment"]["ok_total"]) == env_seq
+        assert int(meta["channels"]["gas"]["ok_total"]) == gas_seq
+        for name in ("gas_resistance", "gas_baseline", "voc_spikes_today"):
+            assert int(row["BME680"][name]["observation"]["seq"]) == gas_seq
+        for name in ("voc_ppb", "voc_index", "voc_level"):
+            assert int(row["BME680"][name]["observation"]["seq"]) == voc_seq
+    assert gas[1]["BME680"]["voc_ppb"]["value"] is None
+    assert gas[3]["BME680"]["voc_ppb"]["observation"]["state"] == "waiting"
+    assert gas[8]["_observations"]["gas_reading"]["error"] == -2
+    failures = gas[-1]["_observations"]["failures"]["recent"]
+    assert [f["channels"] for f in failures] == [["gas"]] * 4 + [["environment", "gas"]]
+    assert gas[-1]["_observations"]["channels"]["gas"]["last_recovered_ms"] == "2700000"
+
     measured = [json.loads(row) for row in streams["measured_i2s"]]
     assert len(measured) == 7
     for row, count in zip(measured, (1, 2, 2, 2, 2, 2, 3), strict=True):

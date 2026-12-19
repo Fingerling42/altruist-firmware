@@ -23,7 +23,7 @@ protected:
 
 private:
 #if defined(ALTRUIST_BUILD_DEBUG)
-    uart_v2::Probe debugGasProbe;
+    uart_v2::GasReading debugGas;
 #endif
     Adafruit_BME680 *bme680 = nullptr;
     uint8_t sensor_address = 0;

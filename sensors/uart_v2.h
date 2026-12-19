@@ -171,7 +171,16 @@ struct Noise {
   }
 };
 
+struct GasReading {
+  int32_t error = 0;
+  uint32_t resistance = 0;
+  uint8_t status = 0;
+  bool valid = false;
+  const char *voc = "unavailable";
+};
+
 struct Telemetry {
+  GasReading *gas = nullptr;
   Channel channels[2];
   Failure failures[16];
   size_t failureCount = 0, failureHead = 0;

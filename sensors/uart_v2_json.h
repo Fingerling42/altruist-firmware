@@ -53,6 +53,10 @@ struct Metric {
   Metric(const char *name = nullptr, const char *units = nullptr, uint8_t channel = 0)
       : name(name), units(units), channel(channel) {}
 
+  bool vocEstimate() const {
+    return channel == 1 && (!strcmp(name, "voc_ppb") || !strcmp(name, "voc_index") || !strcmp(name, "voc_level"));
+  }
+
   // Invoke only for a new valid result in a successful completed channel.
   // Equality of numbers does not imply equality of measurement identities.
   bool update(double number, uint64_t time) {
@@ -172,6 +176,13 @@ inline size_t formSnapshot(JsonDocument &doc, Telemetry &t, const Settings &s,
     meta["reason"] = "channel_pending";
   }
   writeSettings(meta.createNestedObject("settings"), s);
+  if (t.gas && t.cycle) {
+    JsonObject reading = meta.createNestedObject("gas_reading");
+    reading["status"] = t.gas->status;
+    integer(reading, "resistance", t.gas->resistance);
+    reading["error"] = t.gas->error;
+    reading["voc"] = t.gas->voc;
+  }
   if (probe) {
     JsonObject probes = meta.createNestedObject("probes");
     writeProbe(probes.createNestedObject(s.kind == Kind::Bme680 ? "gas" : "main"), *probe);
@@ -216,7 +227,11 @@ inline size_t formSnapshot(JsonDocument &doc, Telemetry &t, const Settings &s,
     integer(observation, "seq", m.seq);
     optionalTime(observation, "measured_ms", m.measured, m.seq > 0);
     const Channel &c = t.channels[m.channel];
-    observation["state"] = stateName(c.state == State::Ok && m.seq == 0 ? State::Warming : c.state);
+    State metricState = c.state;
+    if (c.state == State::Ok && !m.seq) metricState = State::Warming;
+    else if (c.state == State::Ok && t.gas && m.vocEstimate() && m.measured != c.lastOk)
+      metricState = State::Waiting;
+    observation["state"] = stateName(metricState);
   }
   if (s.kind == Kind::Noise) {
     if (!noise || !noise->advance(now)) valid = false;

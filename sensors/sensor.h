@@ -23,11 +23,10 @@ protected:
 #if defined(ALTRUIST_BUILD_DEBUG)
   uart_v2::Telemetry debugTelemetry;
   static constexpr size_t MaxDebugMetrics = 9;
-  static constexpr size_t MaxDebugValues = 3;
   uart_v2::Metric debugMetrics[MaxDebugMetrics];
   size_t debugMetricCount = 0;
-  uint8_t debugWritten = 0;
-  double debugValues[MaxDebugValues] = {};
+  uint16_t debugWritten = 0;
+  double debugValues[MaxDebugMetrics] = {};
   uart_v2::Kind debugKind = uart_v2::Kind::Bme280;
   uart_v2::Noise *debugNoise = nullptr;
   const uart_v2::Probe *debugProbe = nullptr;
@@ -50,20 +49,30 @@ protected:
     return id;
   }
   void debugAddMetric(const char *name, const char *units, uint8_t channel = 0) {
-    assert(debugMetricCount < MaxDebugMetrics && (channel != 0 || debugMetricCount < MaxDebugValues));
+    assert(debugMetricCount < MaxDebugMetrics);
     debugMetrics[debugMetricCount++] = uart_v2::Metric(name, units, channel);
   }
   void debugCompleteCycle(bool ok, const char *reason = "read_failed") {
     if (!debugPrepared) return;
+    const auto *gas = debugTelemetry.gas;
+    const uint8_t channels = gas ? 3 : 1;
+    uint8_t failed = ok ? 0 : channels;
+    if (ok && gas && !gas->valid) {
+      failed |= 2;
+      reason = "gas_invalid";
+    }
     for (size_t i = 0; i < debugMetricCount; ++i) {
-      if (debugMetrics[i].channel != 0) continue;
-      if (!(debugWritten & (1u << i)) || !isfinite(debugValues[i])) ok = false;
+      if (!(debugWritten & (1u << i)) || !isfinite(debugValues[i]))
+        failed |= 1u << debugMetrics[i].channel;
     }
     const uint64_t now = debugNowMs();
-    debugTelemetry.complete(now, 1, ok ? 0 : 1, reason);
-    if (ok) {
-      for (size_t i = 0; i < debugMetricCount; ++i)
-        if (debugMetrics[i].channel == 0) debugMetrics[i].update(debugValues[i], now);
+    debugTelemetry.complete(now, channels, failed, reason);
+    for (size_t i = 0; i < debugMetricCount; ++i) {
+      auto &metric = debugMetrics[i];
+      if (failed & (1u << metric.channel)) continue;
+      // The public JSON retains its last estimate when ABC skips a calculation.
+      if (gas && metric.vocEstimate() && strcmp(gas->voc, "updated")) continue;
+      metric.update(debugValues[i], now);
     }
   }
   void debugSetProbe(const uart_v2::Probe &probe) {
@@ -84,7 +93,7 @@ protected:
 #if defined(ALTRUIST_BUILD_DEBUG)
     if (!debugPrepared) return;
     if (debugFetching) debugFetchError = reason;
-    else if (debugKind != uart_v2::Kind::Noise) debugTelemetry.initError(reason);
+    else if (debugKind != uart_v2::Kind::Noise) debugTelemetry.initError(reason, debugTelemetry.gas ? 3 : 1);
 #else
     (void)reason;
 #endif
@@ -120,7 +129,7 @@ protected:
 #if defined(ALTRUIST_BUILD_DEBUG)
     if (debugPrepared && debugKind != uart_v2::Kind::Noise) {
       for (size_t i = 0; i < debugMetricCount; ++i) {
-        if (meas_id == debugMetrics[i].name && debugMetrics[i].channel == 0) {
+        if (meas_id == debugMetrics[i].name && !measObj[F("value")].isNull()) {
           debugValues[i] = measObj[F("value")].as<double>();
           debugWritten |= 1u << i;
         }
@@ -147,6 +156,7 @@ public:
   void fetch(JsonDocument &data) {
 #if defined(ALTRUIST_BUILD_DEBUG)
     debugWritten = 0;
+    if (debugTelemetry.gas) *debugTelemetry.gas = uart_v2::GasReading{};
     debugFetchError = nullptr;
     debugFetching = true;
 #endif
@@ -193,7 +203,7 @@ public:
       }
       if (debugKind == Kind::Bme680) {
         debugTelemetry.channelCount = 2;
-        debugTelemetry.setState(1, uart_v2::State::Waiting, "driver_unverified");
+        debugTelemetry.setState(1, uart_v2::State::Waiting, "awaiting_reading");
         debugAddMetric("gas_resistance", "Ohm", 1); debugAddMetric("gas_baseline", "Ohm", 1);
         debugAddMetric("voc_ppb", "ppb", 1); debugAddMetric("voc_index", "a.u.", 1);
         debugAddMetric("voc_level", "", 1); debugAddMetric("voc_spikes_today", "", 1);
