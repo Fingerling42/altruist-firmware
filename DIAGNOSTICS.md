@@ -81,6 +81,12 @@ transport body or signature. wifi=1 means station association, not verified IP
 readiness. Periodic HEALTH and acceptance sensor readings are not introduced in
 release. Ordinary /serial polling does not generate status records.
 
+Debug firmware with HEALTH telemetry repeats the startup BUILD line on USB
+after each periodic HEALTH (normally once a minute) unless USB logging is
+temporarily muted for Improv. This lets a late capture identify the running
+image without web access. BOOT is emitted only at startup. A repeated BUILD
+does not establish the reset cause or indicate another boot.
+
 Release log tail: fixed 2048 bytes in RAM; full old records are evicted before
 inserting support lines. Writes never wait for free space; a slow/absent browser
 cannot accumulate unbounded memory. Debug uses its existing 511-byte capacity;

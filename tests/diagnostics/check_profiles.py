@@ -182,6 +182,12 @@ class DiagnosticsProfiles(unittest.TestCase):
         output = "\n".join(preprocess(ROOT / p, ["ALTRUIST_BUILD_DEBUG", "ALTRUIST_HEALTH_TELEMETRY", "ESP32"])
                            for p in paths)
         self.assertIn("Serial.println(F(ALTRUIST_BUILD_LINE));", output)
+        metrics = output.split("void logMetrics() {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("ALTRUIST_BUILD_LINE", metrics)
+        self.assertIn("!s_usb_log_quiet", metrics)
+        self.assertNotIn("[BOOT]", metrics)
+        without_health = preprocess(ROOT / "utils.cpp", ["ESP32", "ALTRUIST_BUILD_DEBUG"])
+        self.assertNotIn("Serial.print(F(ALTRUIST_BUILD_LINE", without_health)
         self.assertIn('" unix_s="', output)
         for tag in ("BOOT", "LOG", "HEALTH", "PAYLOAD", "DATALOG", "CONNECTIVITY", "SUBSYSTEM"):
             self.assertIn("[" + tag + "]", output)
