@@ -433,17 +433,33 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
             values += ",";
             values += String(kv.second, 2);
         }
-        if (file.println(header)) {
-            debug_outln_verbose(F("[SDCardLogger] Header writed: "), header);
-        } else {
+        const size_t headerBytes = file.println(header);
+#if defined(ALTRUIST_BUILD_DEBUG)
+        if (headerBytes != header.length() + 2) {
+#else
+        if (!headerBytes) {
+#endif
             debug_outln_info(F("Can't write header "));
             logSubsystemError(F("sd"), F("csv_header_write_failed"), String(F("path=")) + fullPath + F(" sensor=") + sensorName);
+#if defined(ALTRUIST_BUILD_DEBUG)
+            // Never append a data row to a partial header.
+            file.close();
+            incrementSDWriteError();
+            g_sd_csv_write_fail++;
+            return;
+#endif
+        } else {
+            debug_outln_verbose(F("[SDCardLogger] Header written: "), header);
         }
     }
 
     const size_t written = file.println(values);
     file.close();
+#if defined(ALTRUIST_BUILD_DEBUG)
+    if (written == values.length() + 2) {
+#else
     if (written) {
+#endif
         debug_outln_verbose(F("[SDCardLogger] Logged to: "), fullPath);
         debug_outln_verbose(F("[SDCardLogger] Data: "), values);
         g_sd_csv_write_ok++;

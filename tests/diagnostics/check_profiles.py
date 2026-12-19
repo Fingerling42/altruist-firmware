@@ -174,6 +174,13 @@ class DiagnosticsProfiles(unittest.TestCase):
             self.assertIn(marker, debug)
             self.assertNotIn(marker, release)
         self.assertLess(debug.index("csv_header_read_failed"), debug.index("file.println(header)"))
+        header = debug[debug.index("file.println(header)"):debug.index("file.println(values)")]
+        self.assertIn("headerBytes != header.length() + 2", header)
+        for marker in ("csv_header_write_failed", "file.close()", "incrementSDWriteError()",
+                       "g_sd_csv_write_fail++", "return;"):
+            self.assertIn(marker, header)
+        self.assertLess(debug.index("written == values.length() + 2"), debug.index("g_sd_csv_write_ok++"))
+        self.assertIn("if (written)", release)
         self.assertIn("file.println(values)", release)
 
     def test_debug_display_timeouts_and_retry(self):

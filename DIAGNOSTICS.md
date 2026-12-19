@@ -151,7 +151,9 @@ PAYLOAD diagnostics contain only channel, encoding, encrypted flag and payload
 length. Sensor samples are not included. Local sensor measurements are emitted
 separately as versioned UART snapshots.
 
-Debug firmware with SD logging reopens a sensor CSV after an append while
+Debug firmware checks the byte count for each CSV line, including CRLF.
+A short header write stops the append before the data row. A short row
+write counts as a failure. After a complete write it reopens the CSV while
 holding the SD lock. It checks the size change, row boundary, new header
 if written and the exact row bytes. A match emits `[SUBSYSTEM] event
 subsystem=sd reason=csv_verified sensor=...`. A failed read or mismatch emits
