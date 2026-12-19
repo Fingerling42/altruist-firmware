@@ -121,7 +121,8 @@ Versioned UART snapshots add measurement identity, timing and device context for
 late attachment. Release emits no periodic HEALTH or sensor measurements.
 
 The first station connection with an IP address starts SNTP even when the
-retained clock already has a plausible date. Debug HEALTH reports `unix_s`
+retained clock already has a plausible date. A single local clock read checks
+the year before a retry, independent of the millisecond tick. Debug HEALTH reports `unix_s`
 from the device clock in whole seconds. Compare with UTC receipt time on a
 synchronized host. Clock initialization, rounding, USB buffering and host
 delays all affect the difference. A plausible value alone cannot confirm

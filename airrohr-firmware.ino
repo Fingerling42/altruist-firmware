@@ -717,8 +717,10 @@ static void setupNetworkTime() {
 }
 
 static bool networkTimeValid() {
+	// getLocalTime(..., 0) skips its first poll if millis() advances between reads.
+	const time_t now = time(nullptr);
 	struct tm timeinfo;
-	return getLocalTime(&timeinfo, 0);
+	return localtime_r(&now, &timeinfo) && timeinfo.tm_year > (2016 - 1900);
 }
 
 /** Start SNTP on the first usable STA link, including after a warm reset. */
@@ -727,7 +729,7 @@ static void maybeEnsureNetworkTime(bool force) {
 	if (!wifiStaLinkReady()) {
 		return;
 	}
-	// A retained RTC can pass getLocalTime() while several seconds behind UTC.
+	// A retained RTC can have a plausible year while several seconds behind UTC.
 	if (last_sntp_ensure_ms != 0 && networkTimeValid()) {
 		return;
 	}
