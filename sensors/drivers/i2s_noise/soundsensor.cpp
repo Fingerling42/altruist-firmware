@@ -115,12 +115,10 @@ bool SoundSensor::start() {
     _i2s = false;
     return false;
   }
-#if defined(ALTRUIST_BUILD_DEBUG)
-  _debugStartError = i2s_channel_enable(_rx);
-  _err = _debugStartError;
-  i2sDebugProbe().error = _err;
-#else
   _err = i2s_channel_enable(_rx);
+#if defined(ALTRUIST_BUILD_DEBUG)
+  _debugStartError = _err;
+  i2sDebugProbe().error = _err;
 #endif
   if (_err != ESP_OK && _err != ESP_ERR_INVALID_STATE) {
 #if defined(ALTRUIST_BUILD_DEBUG)

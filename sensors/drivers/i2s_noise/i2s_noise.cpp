@@ -33,14 +33,7 @@
 // Weighting lists
 static float aweighting[] = A_WEIGHTING;
 
-// measurement buffers, filled by core 0, read by core 1
 static Measurement aMeasurement( aweighting);
-
-// task semaphores
-static bool audioRequest = false;
-static bool audioReady = false;
-static bool sound = false;
-
 static SoundSensor soundSensor;
 #if defined(ALTRUIST_BUILD_DEBUG)
 #include <esp_timer.h>
@@ -68,26 +61,20 @@ bool fetchSensorI2sSound(uint8_t *max_noise, float *mean_noise) {
 #endif
     return false;
   }
-  if (!soundSensor.running()) {
-    if (!soundSensor.start()) {
+  if (!soundSensor.running() && !soundSensor.start()) {
 #if defined(ALTRUIST_BUILD_DEBUG)
-      recordSetupFailure("read_failed");
+    recordSetupFailure("read_failed");
 #endif
-      soundSensor.disable();
-      return false;
-    }
-  }
-  float *energy = soundSensor.readSamples();
-  if (!energy) {
-    soundSensor.stop();
     soundSensor.disable();
     return false;
   }
+  float *energy = soundSensor.readSamples();
+  soundSensor.stop();
+  soundSensor.disable();
+  if (!energy) return false;
 
   aMeasurement.update(energy);
   aMeasurement.calculate();
-  soundSensor.stop();
-  soundSensor.disable();
 
   // Zero energy yields -inf. Neither output may be cast to an unsigned
   // integer until both levels are finite and representable.

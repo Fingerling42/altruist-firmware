@@ -90,7 +90,6 @@ def main():
                 "-Wall",
                 "-Wextra",
                 "-Werror",
-                "-Wno-unused-variable",
                 "-include",
                 "Arduino.h",
                 "-DALTRUIST_BUILD_DEBUG",

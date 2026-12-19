@@ -21,14 +21,14 @@ bool I2SNoiseSensor::readBlock(float &db_mean) {
 #if defined(ALTRUIST_BUILD_DEBUG)
     const auto &probe = i2sDebugProbe();
     const uint64_t now = debugNowMs();
-    ok = ok && probe.error == 0 && strcmp(probe.result, "activity") == 0;
+    const bool active = probe.error == 0 && strcmp(probe.result, "activity") == 0;
+    ok = ok && active;
     if (debugPrepared && !ok) {
         const char *reason = "i2s_read_failed";
         if (!debugFetching || strcmp(probe.result, "init_failed") == 0) reason = "i2s_init_failed";
         else if (strcmp(probe.result, "short_read") == 0) reason = "i2s_short_read";
         else if (strcmp(probe.result, "no_activity") == 0) reason = "i2s_no_activity";
-        else if (probe.error == 0 && strcmp(probe.result, "activity") == 0)
-            reason = "invalid_numeric";
+        else if (active) reason = "invalid_numeric";
         debugTelemetry.complete(now, 1, 1, reason);
     }
 #endif
