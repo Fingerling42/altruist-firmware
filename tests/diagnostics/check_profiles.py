@@ -103,6 +103,7 @@ class DiagnosticsProfiles(unittest.TestCase):
                     self.assertIn("HardwareSerial::write(data, len)", output)
                     self.assertNotIn('"[SUBSYSTEM] "', output)
                     self.assertNotIn('"[HEALTH] uptime="', output)
+                    self.assertNotIn('" unix_s="', output)
                     self.assertIn("project_diagnostics_enabled = false", output)
 
     def test_debug_sensor_snapshots(self):
@@ -181,6 +182,7 @@ class DiagnosticsProfiles(unittest.TestCase):
         output = "\n".join(preprocess(ROOT / p, ["ALTRUIST_BUILD_DEBUG", "ALTRUIST_HEALTH_TELEMETRY", "ESP32"])
                            for p in paths)
         self.assertIn("Serial.println(F(ALTRUIST_BUILD_LINE));", output)
+        self.assertIn('" unix_s="', output)
         for tag in ("BOOT", "LOG", "HEALTH", "PAYLOAD", "DATALOG", "CONNECTIVITY", "SUBSYSTEM"):
             self.assertIn("[" + tag + "]", output)
         for debug in (False, True):

@@ -900,6 +900,8 @@ void logMetrics() {
 	Serial.print(system_metrics.err_sensor);
 	Serial.print(F(" sd_errors="));
 	Serial.print(system_metrics.err_sd_write);
+	Serial.print(F(" unix_s="));
+	Serial.print(static_cast<long long>(time(nullptr)));
 	Serial.print(F(" reset_reason="));
 	Serial.print(system_metrics.reset_reason);
 	Serial.print(F(" reset_code="));
