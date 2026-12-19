@@ -341,7 +341,9 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
     String filename = _getCurrentDateFileName();
     String fullPath = folder + "/" + filename;
 
-    bool fileExists = SD.exists(fullPath);
+#if !defined(ALTRUIST_BUILD_DEBUG)
+    const bool fileExists = SD.exists(fullPath);
+#endif
     File file = SD.open(fullPath, FILE_APPEND);
     if (!file) {
         debug_outln_info(F("[SDCardLogger] Failed to open file: "), fullPath);
@@ -365,7 +367,11 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
 
     String header = "timestamp";
     String values = String((unsigned long)timestamp);
+#if defined(ALTRUIST_BUILD_DEBUG)
+    bool write_header = file.size() == 0;
+#else
     bool write_header = (!fileExists || file.size() == 0);
+#endif
 
     if (!write_header) {
         // Keep column order of the existing daily file so graphs keep reading
@@ -373,20 +379,39 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
         file.close();
         File peek = SD.open(fullPath, FILE_READ);
         String existing_header;
+#if defined(ALTRUIST_BUILD_DEBUG)
+        bool complete = false;
+#endif
         if (peek) {
             existing_header = peek.readStringUntil('\n');
+#if defined(ALTRUIST_BUILD_DEBUG)
+            complete = completeCsvHeader(peek, existing_header.length());
+#endif
             existing_header.trim();
             peek.close();
         }
-        file = SD.open(fullPath, FILE_APPEND);
-        if (!file) {
-            debug_outln_info(F("[SDCardLogger] Failed to reopen file: "), fullPath);
+        std::vector<String> cols;
+        splitCsvLine(existing_header, cols);
+        const bool valid_header = cols.size() >= 2 && cols[0] == "timestamp";
+#if defined(ALTRUIST_BUILD_DEBUG)
+        // A second header in an existing file could pass the append check.
+        if (!complete || !valid_header || std::any_of(cols.begin(), cols.end(),
+                [](const String &column) { return column.length() == 0; })) {
+            logSubsystemError(F("sd"), F("csv_header_read_failed"), String(F("sensor=")) + sensorName);
             g_sd_csv_write_fail++;
             return;
         }
-        std::vector<String> cols;
-        splitCsvLine(existing_header, cols);
-        if (cols.size() >= 2 && cols[0] == "timestamp") {
+#endif
+        file = SD.open(fullPath, FILE_APPEND);
+        if (!file) {
+            debug_outln_info(F("[SDCardLogger] Failed to reopen file: "), fullPath);
+#if defined(ALTRUIST_BUILD_DEBUG)
+            logSubsystemError(F("sd"), F("csv_reopen_failed"), String(F("sensor=")) + sensorName);
+#endif
+            g_sd_csv_write_fail++;
+            return;
+        }
+        if (valid_header) {
             header = existing_header;
             values = String((unsigned long)timestamp);
             for (size_t i = 1; i < cols.size(); i++) {

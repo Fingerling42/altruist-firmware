@@ -3,6 +3,15 @@
 #include <stdint.h>
 #include <string.h>
 
+// readStringUntil omits the delimiter even on timeout or a short read.
+template <typename Reader>
+bool completeCsvHeader(Reader &file, size_t length) {
+    const size_t size = file.size();
+    return length > 0 && length < size && file.position() == length + 1 &&
+           file.seek(length) && file.read() == '\n' &&
+           file.seek(size - 1) && file.read() == '\n';
+}
+
 // Verify only the appended bytes, including Print::println's CRLF.
 template <typename Reader, typename Text>
 bool verifyCsvAppend(Reader &file, size_t before, const Text &header, bool newHeader, const Text &row) {

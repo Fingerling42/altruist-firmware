@@ -135,6 +135,10 @@ holding the SD lock. It checks the size change, row boundary, new header
 if written and the exact row bytes. A match emits `[SUBSYSTEM] event
 subsystem=sd reason=csv_verified sensor=...`. A failed read or mismatch emits
 an error with `reason=csv_readback_failed`. Neither event includes the row.
+For a nonempty file, debug checks the existing header and the trailing
+newline before appending. An incomplete read or invalid header stops that
+append with `csv_header_read_failed`. Failure to reopen the file for append
+reports `csv_reopen_failed`. Preserve the file for inspection in both cases.
 This tests immediate readback. It cannot establish persistence across power
 loss, the accuracy of the measurement or the integrity of older rows.
 
