@@ -87,6 +87,13 @@ temporarily muted for Improv. This lets a late capture identify the running
 image without web access. BOOT is emitted only at startup. A repeated BUILD
 does not establish the reset cause or indicate another boot.
 
+On Insight with the 4.2-inch panel, debug reports each failed BUSY wait
+as a display subsystem error `busy_timeout`, including during initialization.
+`epd_stuck` marks the start of reset and full refresh recovery. The retry
+emits the event `epd_retry_busy_released` or the error `epd_retry_timeout`.
+Several records can describe one incident. BUSY going low only confirms
+the end of the wait. Check the image on the physical panel.
+
 Release log tail: fixed 2048 bytes in RAM; full old records are evicted before
 inserting support lines. Writes never wait for free space; a slow/absent browser
 cannot accumulate unbounded memory. Debug uses its existing 511-byte capacity;

@@ -224,7 +224,14 @@ bool epdDisplay(DisplayMode mode, UBYTE *Image) {
         logSubsystemError(F("display"), F("epd_stuck"), String(F("action=recover_full_refresh mode=")) + String(static_cast<int>(mode)));
         epdRecoverFromStuck();
         epdInit(DisplayMode::FULL);
-        EPD_4IN2_V2_Display_Fast(Image);
+        ok = EPD_4IN2_V2_Display_Fast(Image);
+#if defined(ALTRUIST_BUILD_DEBUG)
+        if (ok) {
+            logSubsystemEvent(F("event"), F("display"), F("epd_retry_busy_released"));
+        } else {
+            logSubsystemError(F("display"), F("epd_retry_timeout"));
+        }
+#endif
         epdIncrementUpdateCount();
         for (int i = 0; i < 9; i++) {
             period_position_per_screen[i] = 0;

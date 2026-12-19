@@ -176,6 +176,16 @@ class DiagnosticsProfiles(unittest.TestCase):
         self.assertLess(debug.index("csv_header_read_failed"), debug.index("file.println(header)"))
         self.assertIn("file.println(values)", release)
 
+    def test_debug_display_timeouts_and_retry(self):
+        flags = ["ESP32", "ALTRUIST_INSIGHT", "DISPLAY_4IN2"]
+        for debug in (False, True):
+            output = "\n".join(preprocess(ROOT / path, flags + (["ALTRUIST_BUILD_DEBUG"] if debug else []))
+                               for path in ("display/driver/EPD_4in2_SSD1683.cpp",
+                                            "display/screens/display_common.cpp"))
+            self.assertIn('"epd_stuck"', output)
+            for reason in ("busy_timeout", "epd_retry_timeout", "epd_retry_busy_released"):
+                self.assertEqual(f'"{reason}"' in output, debug)
+
     def test_debug_structured_events(self):
         paths = ["airrohr-firmware.ino", "utils.cpp", "apis/helpers/message_formatter.cpp",
                  "apis/robonomics_http_api.cpp", "apis/robonomics_datalog_api.cpp"]
