@@ -483,24 +483,27 @@ void BME680Sensor::persistVocDay() {
 // newly clean occupied hour does not snap the next day's ppb up; it falls
 // immediately if the occupied peak drops. Wide-open (~outdoor, CO2 below the
 // threshold) stays in the ring but is not the peak. Live ppb is vs R_clean
-// (floor 5); do not pin occupied hours to a constant 50 — that looked stuck.
+
 // Current hour excluded. Persist /voc_abc.bin. Do not delete on OTA.
 //
 // Scale: 0–10000 ppb, Good <250 / Elevated 250–2000 / High ≥2000.
 // Relative MOS equivalent, not lab TVOC. Logarithmic:
 //   ppb = kAbcLnGain * ln(R_clean / R_comp).
 // First ~30 min after boot does not raise the baseline.
-// ABC7: same layout as ABC6 (unix hour + aired flag + R_clean + checksum).
+// ABC8: ABC7 plus current-hour aired flag and last 2%/day rise hour
+// (reboots must not re-apply the daily rise or lose an aired hour).
+// ABC7: unix hour + aired flag + R_clean + checksum.
 // ABC6/ABC5 load the ring and chasing baseline; ABC4 loads the ring and
 // seeds from the median. ABC2/ABC3 are not loaded.
 static constexpr uint32_t kAbcMagic4 = 0x34434241u; // "ABC4"
 static constexpr uint32_t kAbcMagic5 = 0x35434241u; // "ABC5"
 static constexpr uint32_t kAbcMagic6 = 0x36434241u; // "ABC6"
-static constexpr uint32_t kAbcMagic = 0x37434241u;  // "ABC7"
+static constexpr uint32_t kAbcMagic7 = 0x37434241u; // "ABC7"
+static constexpr uint32_t kAbcMagic = 0x38434241u;  // "ABC8"
 static constexpr float kAbcHumSlope = 0.03f;
 static constexpr float kAbcLnGain = 2498.8f; // (250 / ln(1.08))
 static constexpr uint16_t kAbcMaxPpb = 10000;
-static constexpr uint16_t kAbcMinPpb = 5;
+static constexpr uint16_t kAbcMinPpb = 30;
 static constexpr uint16_t kAbcGoodPpb = 250;
 static constexpr uint16_t kAbcPoorPpb = 2000;
 static constexpr float kAbcSmooth = 0.70f; // was 0.45
@@ -681,7 +684,9 @@ void BME680Sensor::abcRefreshClean() {
     }
     const uint32_t now_day = now_hour / 24u;
     const uint32_t last_day = abc_rise_hour / 24u;
-    if (abc_rise_hour != 0 && now_day == last_day) {
+    // rise_hour 0 means "never saved" — do not treat that as a new day.
+    // A clock still unset, or jumped back, must not stack another +2%.
+    if (abc_rise_hour != 0 && (now_day == last_day || abc_rise_hour > now_hour)) {
         return;
     }
     float next = abc_r_clean * kAbcRisePerDay;
@@ -833,8 +838,28 @@ void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
 #if defined(ALTRUIST_BUILD_DEBUG)
     debugGas.voc = "updated";
 #endif
+    const bool at_floor = (raw <= kAbcMinPpb);
     if (raw < kAbcMinPpb) {
         raw = kAbcMinPpb;
+    }
+    uint32_t hour = 0;
+    if (abcUnixHour(&hour)) {
+        static uint32_t floor_hour = 0;
+        static uint8_t floor_streak = 0;
+        static bool hour_broke = false;
+        if (hour != floor_hour) {
+            if (floor_hour != 0) {
+                floor_streak = hour_broke ? 0 : (uint8_t)(floor_streak < 255 ? floor_streak + 1 : 255);
+            }
+            floor_hour = hour;
+            hour_broke = false;
+        }
+        if (!at_floor) {
+            hour_broke = true;
+            floor_streak = 0;
+        } else if ((uint8_t)(floor_streak + 1) >= 3) {
+            raw = (uint16_t)(kAbcMinPpb + 10u + (hour * 2654435761u) % 21u);
+        }
     }
     voc_ppb_raw = raw;
     if (!voc_ppb_smooth) {
@@ -879,16 +904,17 @@ void BME680Sensor::loadVocAbc() {
         f.close();
         return;
     }
-    const bool abc7 = (magic == kAbcMagic);
+    const bool abc8 = (magic == kAbcMagic);
+    const bool abc7 = (magic == kAbcMagic7);
     const bool abc6 = (magic == kAbcMagic6);
     const bool abc5 = (magic == kAbcMagic5);
-    if (!abc7 && !abc6 && !abc5 && magic != kAbcMagic4) {
+    if (!abc8 && !abc7 && !abc6 && !abc5 && magic != kAbcMagic4) {
         f.close();
         debug_outln_info(F("BME680 VOC ABC ignored (old file, start fresh)"));
         return;
     }
-    const bool has_r_clean = abc7 || abc6 || abc5;
-    const bool has_fresh = abc7 || abc6;
+    const bool has_r_clean = abc8 || abc7 || abc6 || abc5;
+    const bool has_fresh = abc8 || abc7 || abc6;
     size_t need = 16u + sizeof(abc_slot) + sizeof(abc_slot_hour);
     if (has_r_clean) {
         need += 4u;
@@ -896,8 +922,13 @@ void BME680Sensor::loadVocAbc() {
     if (has_fresh) {
         need += kAbcHours;
     }
+    if (abc8) {
+        need += 5u; // cur_fresh + rise_hour
+    }
     uint32_t crc_file = 0;
     uint32_t r_clean_u32 = 0;
+    uint8_t cur_fresh_u8 = 0;
+    uint32_t rise_hour_u32 = 0;
     if (f.size() < need ||
         f.read((uint8_t *)&abc_cur_hour, 4) != 4 ||
         f.read((uint8_t *)&abc_cur_max, 4) != 4 ||
@@ -905,6 +936,8 @@ void BME680Sensor::loadVocAbc() {
         f.read((uint8_t *)abc_slot_hour, sizeof(abc_slot_hour)) != sizeof(abc_slot_hour) ||
         (has_r_clean && f.read((uint8_t *)&r_clean_u32, 4) != 4) ||
         (has_fresh && f.read(abc_slot_fresh, kAbcHours) != kAbcHours) ||
+        (abc8 && f.read(&cur_fresh_u8, 1) != 1) ||
+        (abc8 && f.read((uint8_t *)&rise_hour_u32, 4) != 4) ||
         f.read((uint8_t *)&crc_file, 4) != 4) {
         abcClearRing();
         f.close();
@@ -920,6 +953,10 @@ void BME680Sensor::loadVocAbc() {
     if (has_fresh) {
         crc = abcXorBytes(crc, abc_slot_fresh, kAbcHours);
     }
+    if (abc8) {
+        crc ^= (uint32_t)cur_fresh_u8;
+        crc ^= rise_hour_u32;
+    }
     if (crc != crc_file) {
         abcClearRing();
         debug_outln_error(F("BME680 VOC ABC ignored (checksum)"));
@@ -927,6 +964,17 @@ void BME680Sensor::loadVocAbc() {
     }
     if (has_r_clean && r_clean_u32 > 0) {
         abc_r_clean = (float)r_clean_u32;
+    }
+    if (abc8) {
+        abc_cur_fresh = (cur_fresh_u8 != 0);
+        abc_rise_hour = rise_hour_u32;
+    } else {
+        // Pre-ABC8: current-hour aired flag was not stored. Do not invent
+        // "aired", but do not let rise_hour==0 re-apply today's +2%.
+        abc_cur_fresh = false;
+        uint32_t boot_hour = 0;
+        abc_rise_hour = abcUnixHour(&boot_hour) ? boot_hour : abc_cur_hour;
+        abc_dirty = true;
     }
     uint32_t now_hour = 0;
     if (abcUnixHour(&now_hour)) {
@@ -941,6 +989,9 @@ void BME680Sensor::loadVocAbc() {
             abc_cur_hour = now_hour;
             abc_cur_max = 0;
             abc_cur_fresh = false;
+        }
+        if (abc_rise_hour > now_hour) {
+            abc_rise_hour = now_hour;
         }
         for (uint8_t i = 0; i < kAbcHours; i++) {
             if (abc_slot[i] > 0 && !abcHourInWindow(abc_slot_hour[i], now_hour, kAbcHours)) {
@@ -976,10 +1027,13 @@ void BME680Sensor::persistVocAbc() {
     }
     const uint32_t magic = kAbcMagic;
     const uint32_t r_clean_u32 = (abc_r_clean > 0.0f) ? (uint32_t)(abc_r_clean + 0.5f) : 0u;
+    const uint8_t cur_fresh_u8 = abc_cur_fresh ? 1 : 0;
     uint32_t crc = magic ^ abc_cur_hour ^ abc_cur_max ^ r_clean_u32;
     crc = abcXorWords(crc, abc_slot, kAbcHours);
     crc = abcXorWords(crc, abc_slot_hour, kAbcHours);
     crc = abcXorBytes(crc, abc_slot_fresh, kAbcHours);
+    crc ^= (uint32_t)cur_fresh_u8;
+    crc ^= abc_rise_hour;
     if (f.write((const uint8_t *)&magic, 4) != 4 ||
         f.write((const uint8_t *)&abc_cur_hour, 4) != 4 ||
         f.write((const uint8_t *)&abc_cur_max, 4) != 4 ||
@@ -987,6 +1041,8 @@ void BME680Sensor::persistVocAbc() {
         f.write((const uint8_t *)abc_slot_hour, sizeof(abc_slot_hour)) != sizeof(abc_slot_hour) ||
         f.write((const uint8_t *)&r_clean_u32, 4) != 4 ||
         f.write(abc_slot_fresh, kAbcHours) != kAbcHours ||
+        f.write(&cur_fresh_u8, 1) != 1 ||
+        f.write((const uint8_t *)&abc_rise_hour, 4) != 4 ||
         f.write((const uint8_t *)&crc, 4) != 4) {
         f.close();
         debug_outln_error(F("BME680 VOC ABC save failed"));

@@ -320,6 +320,26 @@ class DiagnosticsProfiles(unittest.TestCase):
                 for event in events:
                     self.assertIn('"' + event + '"', output)
 
+    def test_voc_abc8_persists_rise_hour_and_current_fresh(self):
+        source = (ROOT / "sensors/bmx680i2c_sensor.cpp").read_text()
+        persist = source.split("void BME680Sensor::persistVocAbc()", 1)[1]
+        persist = persist.split("abc_dirty = false;", 1)[0]
+        self.assertIn("cur_fresh_u8", persist)
+        self.assertIn("abc_rise_hour", persist)
+        self.assertLess(persist.index("write(&cur_fresh_u8, 1)"), persist.index("abc_rise_hour, 4)"))
+        load = source.split("void BME680Sensor::loadVocAbc()", 1)[1]
+        load = load.split("void BME680Sensor::persistVocAbc()", 1)[0]
+        self.assertIn("kAbcMagic7", load)
+        self.assertIn("abc_cur_fresh = (cur_fresh_u8 != 0)", load)
+        self.assertIn("abc_rise_hour = rise_hour_u32", load)
+        migrate = load.split("} else {", 1)[1].split("uint32_t now_hour", 1)[0]
+        self.assertIn("abc_rise_hour =", migrate)
+        self.assertIn("abcUnixHour", migrate)
+        self.assertIn("abcRefreshClean();", load)
+        self.assertLess(load.index("abc_rise_hour ="), load.index("abcRefreshClean();"))
+        refresh = source.split("void BME680Sensor::abcRefreshClean()", 1)[1]
+        self.assertIn("abc_rise_hour > now_hour", refresh)
+
     def test_core_levels_are_compile_time_clamped(self):
         with subprocess.Popen(["cpp", "-dM", "-DCORE_DEBUG_LEVEL=5", "-DLOG_LOCAL_LEVEL=5",
                                str(ROOT / "diagnostics.h")], stdout=subprocess.PIPE, text=True) as process:

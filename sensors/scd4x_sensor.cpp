@@ -72,9 +72,7 @@ void SCD4xSensor::_fetch(JsonDocument &data) {
         debug_outln_verbose(F("SCD4x temperature: "), String(last_temerature_value));
         debug_outln_verbose(F("SCD4x humidity: "), String(last_humidity_value));
 
+        // SCD41 sits on warm parts of the board and reads high; Insight climate comes from BME680 only.
         addValueToJSON(data, F("co2"), last_co2_value, INTL_CO2, F("ppm"));
-        addValueToJSON(data, F("temperature"), last_temerature_value, INTL_TEMPERATURE, F("°C"));
-        addValueToJSON(data, F("humidity"), last_humidity_value, INTL_HUMIDITY, F("%"));
-
     }
 }

@@ -84,20 +84,11 @@ void LedControllerInsight::_clearStripIdle() {
 }
 
 bool LedControllerInsight::wantsHighRateLedTicks() const {
-    if (sleep_mode || loading_lights || cfg::leds_mode == LEDS_MODE_OFF) {
+    if (sleep_mode || loading_lights || cfg::leds_mode != LEDS_MODE_ALERTS) {
         return false;
     }
-    if (cfg::leds_mode != LEDS_MODE_ALERTS) {
-        return false;
-    }
-    if (!(alert_co2_latched && alert_co2_shown >= 0.82f)) {
-        return false;
-    }
-    if (alert_dual) {
-        const unsigned long pos = msSince(alert_dual_start_ms) % (kAlertDualSlotMs * 2UL);
-        return pos >= kAlertDualSlotMs;
-    }
-    return true;
+    // Fade-out needs 100 ms ticks too — otherwise a pulse freezes after CO2 drops.
+    return alert_pm_shown > 0.05f || alert_co2_shown > 0.05f;
 }
 
 void LedControllerInsight::_fadeLoadingBar(float from, float to) {
@@ -153,6 +144,7 @@ void LedControllerInsight::process() {
     }
     if (sleep_mode || cfg::leds_mode == LEDS_MODE_OFF) {
         alert_mode_seen = 255;
+        _resetAlertRuntime();
         _clearStripIdle();
         return;
     }
@@ -162,6 +154,13 @@ void LedControllerInsight::process() {
         return;
     }
 
+    if (alert_mode_seen == LEDS_MODE_ALERTS) {
+        _resetAlertRuntime();
+    }
+    if (alert_mode_seen != (uint8_t)cfg::leds_mode) {
+        last_refresh_time = 0;
+        skip_segment_pulse = true;
+    }
     alert_mode_seen = (uint8_t)cfg::leds_mode;
 
     if (!cfg::leds_on) {
@@ -472,7 +471,8 @@ void LedControllerInsight::process() {
         }
 
         // Subtle one-shot dim pulse only for segments that changed color.
-        if (has_changed_segments) {
+        // Skip after a mode switch — pulsing every segment looks like a blink.
+        if (has_changed_segments && !skip_segment_pulse) {
             pixels.show();
             delay(pulse_ms);
             for (uint8_t i = 0; i < SEGMENT_COUNT; i++) {
@@ -481,6 +481,7 @@ void LedControllerInsight::process() {
                 }
             }
         }
+        skip_segment_pulse = false;
         pixels.show();
         last_refresh_time = millis();  // Only mark as refreshed after successful update
     }
@@ -497,7 +498,28 @@ void LedControllerInsight::setSleepMode(bool enabled) {
         pixels.show();
         strip_idle = true;
         alert_mode_seen = 255;
+        _resetAlertRuntime();
     }
+}
+
+void LedControllerInsight::_resetAlertRuntime() {
+    alert_co2_latched = false;
+    alert_pm_latched = false;
+    alert_co2_shown = 0.f;
+    alert_pm_shown = 0.f;
+    alert_co2_severity = 0.f;
+    alert_pm_severity = 0.f;
+    alert_co2_severity_target = 0.f;
+    alert_pm_severity_target = 0.f;
+    alert_dual = false;
+    alert_dual_start_ms = 0;
+    last_paint_dual_co2 = false;
+    last_paint_pm_glow = -1.f;
+    last_paint_co2_env = -1.f;
+    last_paint_pm_sev = -1.f;
+    last_paint_co2_sev = -1.f;
+    alert_last_sample_ms = 0;
+    alert_last_frame_ms = 0;
 }
 
 namespace {
@@ -618,7 +640,7 @@ void LedControllerInsight::_paintBreathe(uint8_t from, uint8_t to_ex, uint32_t c
 }
 
 void LedControllerInsight::_sampleAlerts() {
-    if (!xSemaphoreTake(mutex, 0)) {
+    if (!xSemaphoreTake(mutex, pdMS_TO_TICKS(20))) {
         return;
     }
 
@@ -664,10 +686,8 @@ void LedControllerInsight::_sampleAlerts() {
             alert_co2_latched = (co2 > kAlertCo2OffPpm);
         }
         if (alert_co2_latched) {
-            const float t = severityFromRange(co2, kAlertCo2OnPpm, kAlertCo2RedPpm);
-            if (t > alert_co2_severity_target) {
-                alert_co2_severity_target = t;
-            }
+            alert_co2_severity_target =
+                severityFromRange(co2, kAlertCo2OnPpm, kAlertCo2RedPpm);
         }
     } else {
         alert_co2_latched = false;
@@ -702,8 +722,10 @@ void LedControllerInsight::_sampleAlerts() {
 void LedControllerInsight::_processAlerts() {
     const unsigned long now = millis();
     if (alert_mode_seen != LEDS_MODE_ALERTS) {
-        alert_snap_envelopes = (alert_mode_seen == LEDS_MODE_ALWAYS);
+        _resetAlertRuntime();
         alert_mode_seen = LEDS_MODE_ALERTS;
+        _sampleAlerts();
+        alert_last_sample_ms = now;
     }
     if (alert_last_sample_ms == 0 || msSince(alert_last_sample_ms) >= kAlertSampleMs) {
         _sampleAlerts();
@@ -716,14 +738,6 @@ void LedControllerInsight::_processAlerts() {
                          ? 0.04f
                          : clampf((float)msSince(alert_last_frame_ms) / 1000.f, 0.02f, 0.2f);
     alert_last_frame_ms = now;
-
-    if (alert_snap_envelopes) {
-        alert_pm_shown = alert_pm_latched ? 1.f : 0.f;
-        alert_co2_shown = alert_co2_latched ? 1.f : 0.f;
-        alert_pm_severity = alert_pm_severity_target;
-        alert_co2_severity = alert_co2_severity_target;
-        alert_snap_envelopes = false;
-    }
 
     const float pm_target = alert_pm_latched ? 1.f : 0.f;
     const float co2_target = alert_co2_latched ? 1.f : 0.f;

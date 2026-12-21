@@ -1326,25 +1326,6 @@ void extractAnalyticsScreenValues(const DynamicJsonDocument &doc, analytics_scre
         }
     }
 
-    if ((!values.temp_indoor.has_current || !values.hum_indoor.has_current) &&
-        data.containsKey("SCD4x")) {
-        JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();
-        if (!values.temp_indoor.has_current && scd.containsKey("temperature")) {
-            float t = scd["temperature"]["value"].as<float>();
-            if (isValidTemp(t)) {
-                values.temp_indoor.current = t;
-                values.temp_indoor.has_current = true;
-            }
-        }
-        if (!values.hum_indoor.has_current && scd.containsKey("humidity")) {
-            float h = scd["humidity"]["value"].as<float>();
-            if (isValidHumidity(h)) {
-                values.hum_indoor.current = h;
-                values.hum_indoor.has_current = true;
-            }
-        }
-    }
-
     if (!cfg::standalone) {
         const char* urban_key = ATRUIST_URBAN_SENSOR;
         if (data.containsKey(urban_key)) {
@@ -3007,9 +2988,23 @@ static void drawNightCo2Curve12h(int content_left, int content_top, int content_
 
     float ymin = voc_page ? 0.0f : 400.0f;
     float ymax = voc_page ? kVocYMaxFloor : 1600.0f;
-    // VOC: keep 0–500 so 50–150 hours have height. A single 744 peak is the
-    // hero number + clipped gray cap, not a scale that flattens the night.
-    if (!voc_page && max_ppm > ymax - 80.0f) {
+    // VOC: quiet nights stay 0–500 so 50–150 ppb still has height. Scale to
+    // the highest hourly *mean* (not a one-sample peak — that stays a gray
+    // hat).
+    if (voc_page) {
+        float mean_max = 0.0f;
+        for (uint8_t i = 0; i < n; i++) {
+            if (has[i] && vals[i] > mean_max) {
+                mean_max = vals[i];
+            }
+        }
+        if (mean_max > kVocYMaxFloor) {
+            ymax = 500.0f * ceilf((mean_max * 1.12f) / 500.0f);
+            if (ymax < 1000.0f) {
+                ymax = 1000.0f;
+            }
+        }
+    } else if (max_ppm > ymax - 80.0f) {
         ymax = max_ppm + 200.0f;
     }
     if (ymax < thr + 80.0f) {
@@ -3093,6 +3088,9 @@ static void drawNightCo2Curve12h(int content_left, int content_top, int content_
     };
     drawYLabel(ymax);
     drawYLabel(ymin);
+    if (voc_page && ymax >= 1500.0f) {
+        drawYLabel(ymax * 0.5f);
+    }
 
     const int inner_w = plot_right - plot_left - 4;
     const int slot_w = (n > 0) ? (inner_w / (int)n) : inner_w;
