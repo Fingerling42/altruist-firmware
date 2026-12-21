@@ -189,6 +189,7 @@ int main() {
   sensor.partial = true;
   sensor.fetch(data);
   emit("adapter_bme", sensor);  // incomplete cycle cannot freshen one field.
+  CHECK(Serial.output.find("missing_debug_metric") != std::string::npos);
 
   Reading absent("BME280");
   absent.debugPrepare();
