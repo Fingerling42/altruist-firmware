@@ -9,9 +9,9 @@
 
 /** User 100% in settings is this actual PWM cap. Urban is unchanged. */
 static constexpr unsigned kInsightLedMaxPercent = 10;
-/** Alert breath: fraction of full RGB. Below ~0.08 WS2812 green dies (trough went red). */
-static constexpr float kAlertRgbFloor = 0.08f;
-static constexpr float kAlertRgbPeak = 0.55f;
+/** Alert breath: fraction of full RGB. Keep near Always on (10% PWM) — 0.55 read as a lamp. */
+static constexpr float kAlertRgbFloor = 0.06f;
+static constexpr float kAlertRgbPeak = 0.16f;
 
 static uint32_t scaleColor(uint32_t color, uint8_t percent) {
     if (percent >= 100) return color;
@@ -36,11 +36,18 @@ static uint32_t scaleColorF(uint32_t color, float mul) {
     if (r2 > 255) r2 = 255;
     if (g2 > 255) g2 = 255;
     if (b2 > 255) b2 = 255;
-    // Keep G/R so amber does not collapse to red at low PWM (WS2812 green falls off first).
+    // Keep G/R so amber/brown does not collapse to red at low PWM (WS2812 green falls off first).
     if (r > 0 && g > 0 && r2 > 0) {
         const uint16_t g_keep = (uint16_t)((r2 * (uint16_t)g + (uint16_t)(r / 2)) / r);
         if (g2 < g_keep) {
             g2 = g_keep > 255 ? 255 : g_keep;
+        }
+    }
+    // Keep B/R so purple does not collapse to red (WS2812 blue is weakest).
+    if (r > 0 && b > 0 && r2 > 0) {
+        const uint16_t b_keep = (uint16_t)((r2 * (uint16_t)b + (uint16_t)(r / 2)) / r);
+        if (b2 < b_keep) {
+            b2 = b_keep > 255 ? 255 : b_keep;
         }
     }
     return ((uint32_t)r2 << 16) | ((uint32_t)g2 << 8) | (uint32_t)b2;
@@ -556,6 +563,25 @@ float slewToward(float current, float target, float dt, float tau) {
     return current + (target - current) * k;
 }
 
+float fadeHueT(float shown) {
+    // Hit yellow/blue early so the midpoint is not orange/magenta; then only dim.
+    return clampf((1.f - shown) * 2.2f, 0.f, 1.f);
+}
+
+uint32_t mixRgb(uint32_t from, uint32_t toward, float t) {
+    t = clampf(t, 0.f, 1.f);
+    const uint8_t r0 = (from >> 16) & 0xFF;
+    const uint8_t g0 = (from >> 8) & 0xFF;
+    const uint8_t b0 = from & 0xFF;
+    const uint8_t r1 = (toward >> 16) & 0xFF;
+    const uint8_t g1 = (toward >> 8) & 0xFF;
+    const uint8_t b1 = toward & 0xFF;
+    const uint8_t r = (uint8_t)((float)r0 + ((float)r1 - (float)r0) * t + 0.5f);
+    const uint8_t g = (uint8_t)((float)g0 + ((float)g1 - (float)g0) * t + 0.5f);
+    const uint8_t b = (uint8_t)((float)b0 + ((float)b1 - (float)b0) * t + 0.5f);
+    return ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+}
+
 /** One inhale (38%) then a longer cosine exhale. phase 0..1 → 0..1..0. */
 float breatheShape(float phase) {
     phase = clampf(phase, 0.f, 1.f);
@@ -578,11 +604,22 @@ void LedControllerInsight::_applyAlertBrightness() {
     }
 }
 
-uint32_t LedControllerInsight::_alertColor(float severity) {
+uint32_t LedControllerInsight::_alertColorCo2(float severity) {
     const float s = clampf(severity, 0.f, 1.f);
-    // Start amber, not lime: WS2812 green is much brighter than red at the same PWM.
-    const uint8_t g = (uint8_t)(140.f * (1.f - s) + 0.5f);
-    return pixels.Color(255, g, 0);
+    // Lilac → deep magenta-violet (gas). Extra blue so dim PWM does not go pink-red.
+    const uint8_t r = (uint8_t)(150.f + 70.f * s + 0.5f);
+    const uint8_t g = (uint8_t)(28.f * (1.f - s) + 0.5f);
+    const uint8_t b = (uint8_t)(255.f - 110.f * s + 0.5f);
+    return pixels.Color(r, g, b);
+}
+
+uint32_t LedControllerInsight::_alertColorPm(float severity) {
+    const float s = clampf(severity, 0.f, 1.f);
+    // Brick red-brown (dust). Keep some G so it is not traffic-light red.
+    const uint8_t r = (uint8_t)(215.f + 30.f * s + 0.5f);
+    const uint8_t g = (uint8_t)(42.f * (1.f - s) + 14.f + 0.5f);
+    const uint8_t b = (uint8_t)(8.f * (1.f - s) + 0.5f);
+    return pixels.Color(r, g, b);
 }
 
 void LedControllerInsight::_paintSolid(uint8_t from, uint8_t to_ex, uint32_t color, float envelope,
@@ -595,7 +632,7 @@ void LedControllerInsight::_paintSolid(uint8_t from, uint8_t to_ex, uint32_t col
     }
     const float env = clampf(envelope, 0.f, 1.f);
     if (fade_keep_hue) {
-        // Dim PWM turns amber into red on WS2812. Shrink the bar, keep the same yellow.
+        // Dim PWM washes hue on WS2812. Shrink the bar, keep the same color.
         const uint8_t count = (uint8_t)(to_ex - from);
         uint8_t lit = (uint8_t)((float)count * env + 0.5f);
         if (lit == 0) {
@@ -631,7 +668,7 @@ void LedControllerInsight::_paintBreathe(uint8_t from, uint8_t to_ex, uint32_t c
     const float phase = fmodf((float)(now % (unsigned long)kBreathePeriodMs), kBreathePeriodMs) / kBreathePeriodMs;
     const float shape = breatheShape(phase);
     // Same cosine breath; map onto 9–28% of full RGB so it reads as a pulse
-    // and the dim end stays amber (10% setBrightness crushed that range).
+    // (10% setBrightness crushed that range).
     const float bri = env * (kAlertRgbFloor + (kAlertRgbPeak - kAlertRgbFloor) * shape);
     const uint32_t c = scaleColorF(color, bri);
     for (uint8_t i = from; i < to_ex; i++) {
@@ -746,7 +783,7 @@ void LedControllerInsight::_processAlerts() {
     }
     if (co2_target > 0.f && alert_co2_shown < 0.03f) {
         alert_co2_severity = alert_co2_severity_target;
-        // Skip the near-black PWM band where amber looks red, then snaps yellow.
+        // Skip the near-black PWM band where hue collapses, then snaps.
         alert_co2_shown = 0.28f;
     }
     alert_pm_shown = slewToward(alert_pm_shown, pm_target, dt,
@@ -794,8 +831,17 @@ void LedControllerInsight::_processAlerts() {
     }
     const bool show_co2 = alert_dual ? dual_co2 : (alert_co2_shown >= alert_pm_shown);
 
-    const uint32_t pm_c = _alertColor(alert_pm_severity);
-    const uint32_t co2_c = _alertColor(alert_co2_severity);
+    uint32_t pm_c = _alertColorPm(alert_pm_severity);
+    uint32_t co2_c = _alertColorCo2(alert_co2_severity);
+    const bool pm_fade = !alert_pm_latched && alert_pm_shown > 0.f;
+    const bool co2_fade = !alert_co2_latched && alert_co2_shown > 0.f;
+    if (pm_fade) {
+        // Extra green: (255,200,0) reads orange on WS2812.
+        pm_c = mixRgb(pm_c, pixels.Color(210, 255, 0), fadeHueT(alert_pm_shown));
+    }
+    if (co2_fade) {
+        co2_c = mixRgb(co2_c, pixels.Color(1, 70, 200), fadeHueT(alert_co2_shown));
+    }
     const float pm_glow = alert_pm_latched
                               ? alert_pm_shown * (0.40f + 0.60f * alert_pm_severity)
                               : alert_pm_shown;
@@ -819,17 +865,15 @@ void LedControllerInsight::_processAlerts() {
     strip_idle = false;
     _applyAlertBrightness();
     pixels.clear();
-    const bool pm_fade = !alert_pm_latched && alert_pm_shown > 0.f;
-    const bool co2_fade = !alert_co2_latched && alert_co2_shown > 0.f;
     if (show_co2) {
         if (breathe) {
             _paintBreathe(0, LED_COUNT, co2_c, alert_co2_shown,
                           alert_dual ? dual_in_slot : now);
         } else {
-            _paintSolid(0, LED_COUNT, co2_c, alert_co2_shown, co2_fade);
+            _paintSolid(0, LED_COUNT, co2_c, alert_co2_shown, false);
         }
     } else {
-        _paintSolid(0, LED_COUNT, pm_c, pm_glow, pm_fade);
+        _paintSolid(0, LED_COUNT, pm_c, pm_glow, false);
     }
     pixels.show();
 }
@@ -854,7 +898,7 @@ namespace SensorConfigs {
     
     // CO2 thresholds (ppm)
     const float co2_thresholds[] = {1000, 2000, 5000};
-    const ColorName co2_colors[] = {ColorName::GREEN_LED, ColorName::YELLOW_LED, ColorName::ORANGE_LED, ColorName::RED_LED};
+    const ColorName co2_colors[] = {ColorName::GREEN_LED, ColorName::PURPLE_LED, ColorName::VIOLET_LED, ColorName::MAGENTA_LED};
     
     // Temperature thresholds (°C) 
     const float temp_thresholds[] = {1, 10, 27, 35};
@@ -865,7 +909,7 @@ namespace SensorConfigs {
     const float pm10_thresholds[] = {50, 100, 250, 350};
     // PM2.5 thresholds (μg/m³)
     const float pm25_thresholds[] = {30, 55, 110, 250};
-    const ColorName pm_colors[] = {ColorName::GREEN_LED, ColorName::BLUE_LED, ColorName::YELLOW_LED, ColorName::ORANGE_LED, ColorName::RED_LED};
+    const ColorName pm_colors[] = {ColorName::GREEN_LED, ColorName::BLUE_LED, ColorName::BROWN_LED, ColorName::RUST_LED, ColorName::REDBROWN_LED};
     
     // Humidity thresholds (%)
     const float humidity_thresholds[] = {30, 40, 60, 70};

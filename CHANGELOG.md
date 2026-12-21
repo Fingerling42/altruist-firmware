@@ -4,6 +4,10 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Improvements
+
+- **Insight LED gas vs dust** — CO₂ is purple (lilac → magenta-violet). Urban PM is brick red-brown (not traffic-light red). When the alert clears, dust goes to yellow (not orange) and gas to blue, then the strip goes dark. Alert RGB is ~6–16% of full (was ~8–55%), in the same dim range as Always on 10%. Always on CO₂/PM warning steps follow the same split. Green still means OK. Urban LEDs are unchanged.
+
 ### Bug Fixes
 
 - **Insight climate hotfix (from R-INS_2026-11.02)** — SCD41 no longer publishes temperature/humidity (CO₂ only). Screen, graphs, night analytics, Map, protobuf and `/data.json` stay on BME680 with no SCD fallback. LED Alerts and firmware version stay on the esp32-dev path (not the hotfix dark ring / `R-INS_2026-11.02`). OTA release deploy can rotate Insight-only.
