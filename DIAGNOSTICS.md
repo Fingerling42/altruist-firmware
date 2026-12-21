@@ -173,6 +173,12 @@ BME280/BMP280, BME680, SCD4x, SDS, ICS43434. API/uplink/SD documents receive no
 metadata. Release does not allocate or emit this telemetry, regardless of
 Testing or runtime verbosity.
 
+Insight includes SCD4x CO₂, temperature and humidity in the debug snapshot.
+Only CO₂ enters the public SCD4x document. BME680 supplies the ambient
+temperature and humidity. If a successful fetch omits a required debug
+metric, the affected channel reports `missing_debug_metric`. Check the
+firmware instrumentation before diagnosing a hardware fault.
+
 Each record carries MAC/model/boot identity, monotonic esp_timer milliseconds,
 per-sensor snapshot/cycle sequences, effective settings, per-channel completed
 cycle/ok/failed counters, event times and a ring of 16 failed cycles. Clock and
