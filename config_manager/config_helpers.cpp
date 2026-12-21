@@ -598,14 +598,14 @@ void readConfig(bool oldconfig) {
 			cfg::current_reg[sizeof(cfg::current_reg) - 1] = '\0';
 			rewriteConfig = true;
 		}
-		if (strcasecmp(cfg::pressure_unit, PRESSURE_UNIT_HPA) == 0) {
-			if (strcmp(cfg::pressure_unit, PRESSURE_UNIT_HPA) != 0) {
-				strncpy(cfg::pressure_unit, PRESSURE_UNIT_HPA, sizeof(cfg::pressure_unit) - 1);
+		if (strcasecmp(cfg::pressure_unit, PRESSURE_UNIT_MMHG) == 0) {
+			if (strcmp(cfg::pressure_unit, PRESSURE_UNIT_MMHG) != 0) {
+				strncpy(cfg::pressure_unit, PRESSURE_UNIT_MMHG, sizeof(cfg::pressure_unit) - 1);
 				cfg::pressure_unit[sizeof(cfg::pressure_unit) - 1] = '\0';
 				rewriteConfig = true;
 			}
-		} else if (strcmp(cfg::pressure_unit, PRESSURE_UNIT_MMHG) != 0) {
-			strncpy(cfg::pressure_unit, PRESSURE_UNIT_MMHG, sizeof(cfg::pressure_unit) - 1);
+		} else if (strcmp(cfg::pressure_unit, PRESSURE_UNIT_HPA) != 0) {
+			strncpy(cfg::pressure_unit, PRESSURE_UNIT_HPA, sizeof(cfg::pressure_unit) - 1);
 			cfg::pressure_unit[sizeof(cfg::pressure_unit) - 1] = '\0';
 			rewriteConfig = true;
 		}
