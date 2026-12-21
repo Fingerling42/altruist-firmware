@@ -90,7 +90,7 @@ class LedControllerInsight {
         float alert_co2_severity_target = 0.f;
         float alert_pm_severity_target = 0.f;
         uint8_t alert_mode_seen = 255;
-        bool alert_snap_envelopes = false;
+        bool skip_segment_pulse = false;
         bool loading_lights = false;
         bool alert_dual = false;
         unsigned long alert_dual_start_ms = 0;
@@ -103,6 +103,7 @@ class LedControllerInsight {
         void _setAllPixels(uint32_t color);
         void _clearStripIdle();
         void _processAlerts();
+        void _resetAlertRuntime();
         void _sampleAlerts();
         void _applyAlertBrightness();
         uint32_t _alertColor(float severity);

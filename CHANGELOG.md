@@ -4,7 +4,12 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ## [Unreleased]
 
+### Bug Fixes
+
 - **Insight climate hotfix (from R-INS_2026-11.02)** — SCD41 no longer publishes temperature/humidity (CO₂ only). Screen, graphs, night analytics, Map, protobuf and `/data.json` stay on BME680 with no SCD fallback. LED Alerts and firmware version stay on the esp32-dev path (not the hotfix dark ring / `R-INS_2026-11.02`). OTA release deploy can rotate Insight-only.
+- **Insight LED Alerts after mode switch** — Leaving Off / Always on now clears the CO2/PM pulse state. Toggling modes and returning to Alerts no longer keeps a leftover full-strip breath (bright amber→red). Color follows live CO₂ (was peak-hold, so it stayed red after a spike). Fade-out keeps 100 ms ticks so the strip actually goes dark at 990 ppm instead of freezing on the last blink.
+- **Night VOC Y-axis** — Quiet nights stay 0–500 ppb so low hours still have height. If an hourly _mean_ exceeds 500, the axis steps up (1000 / 1500 / 2000…) so evening bars are not a black wall at the cap. A one-sample peak still clips with the gray hat (the scale does not follow that spike).
+- **VOC ABC persist across reboot (#230, #231)** — `/voc_abc.bin` is ABC8: last 2%/day rise hour and the current hour’s aired flag are saved with the checksum. A reboot the same Unix day no longer stacks another +2% on `R_clean`, and an in-progress aired hour stays aired instead of becoming the occupied peak. ABC7 files still load (no extra rise that boot; rewrite as ABC8). A drop of the occupied peak still applies immediately. Do not delete the file.
 
 ## [R_2026-12](https://github.com/airalab/altruist-firmware/releases/tag/v_R_2026-12) — 2026-12-02
 

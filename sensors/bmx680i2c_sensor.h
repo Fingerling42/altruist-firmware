@@ -70,7 +70,7 @@ private:
     float voc_ppb_f = 0.0f;
     bool voc_ppb_smooth = false;
     bool abc_dirty = false;
-    bool abc_from_file = false; // ABC4/ABC5/ABC6/ABC7 hour ring loaded
+    bool abc_from_file = false; // ABC4–ABC8 hour ring loaded
     uint8_t abc_boot_skip = 6; // ~30 min after boot: do not raise ABC yet
 
     void updateVocSpikeDetector(bool fresh_air);
