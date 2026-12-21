@@ -1326,25 +1326,6 @@ void extractAnalyticsScreenValues(const DynamicJsonDocument &doc, analytics_scre
         }
     }
 
-    if ((!values.temp_indoor.has_current || !values.hum_indoor.has_current) &&
-        data.containsKey("SCD4x")) {
-        JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();
-        if (!values.temp_indoor.has_current && scd.containsKey("temperature")) {
-            float t = scd["temperature"]["value"].as<float>();
-            if (isValidTemp(t)) {
-                values.temp_indoor.current = t;
-                values.temp_indoor.has_current = true;
-            }
-        }
-        if (!values.hum_indoor.has_current && scd.containsKey("humidity")) {
-            float h = scd["humidity"]["value"].as<float>();
-            if (isValidHumidity(h)) {
-                values.hum_indoor.current = h;
-                values.hum_indoor.has_current = true;
-            }
-        }
-    }
-
     if (!cfg::standalone) {
         const char* urban_key = ATRUIST_URBAN_SENSOR;
         if (data.containsKey(urban_key)) {

@@ -95,11 +95,6 @@ static void fill_sample(JsonDocument &data, struct ProtoSample *s) {
 		s->has_temperature = json_double(data, BME680_SENSOR_NAME, "temperature", &s->temperature);
 		s->has_humidity = json_double(data, BME680_SENSOR_NAME, "humidity", &s->humidity);
 		s->temp_from_scd41 = 0;
-		if (!s->has_temperature && !s->has_humidity) {
-			s->has_temperature = json_double(data, SCD4X_SENSOR_NAME, "temperature", &s->temperature);
-			s->has_humidity = json_double(data, SCD4X_SENSOR_NAME, "humidity", &s->humidity);
-			s->temp_from_scd41 = s->has_temperature || s->has_humidity;
-		}
 		return;
 	}
 

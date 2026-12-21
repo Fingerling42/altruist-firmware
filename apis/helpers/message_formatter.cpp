@@ -110,8 +110,7 @@ static bool appendRobonomicsFields(JsonDocument &data, String &out, bool per_fie
 		*encrypted_any = false;
 	}
 
-	bool has_bme680 = !data[BME680_SENSOR_NAME].isNull();
-	bool use_bme680_for_temp_hum = has_bme680;
+	const bool use_bme680_for_temp_hum = true;  // Insight climate from BME680 only, no SCD41 fallback
 
 	for (JsonPair sensor : data.as<JsonObject>()) {
         String sensor_name = sensor.key().c_str();

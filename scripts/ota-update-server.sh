@@ -30,6 +30,19 @@ CHANNELS=(
 	"urban/esp32c3 latest32c3_en latest32c3_ru"
 	"urban/esp32c6 latest32c6urb_en latest32c6urb_ru"
 )
+# OTA_PRODUCT=insight|urban rotates only that product's channels; the others keep serving their current
+# snapshot. A product release (tag with R-INS_ or R-URB_) must not make the other devices re-download.
+case "${OTA_PRODUCT:-}" in
+	"") ;;
+	insight|urban)
+		selected=()
+		for entry in "${CHANNELS[@]}"; do
+			[[ "$entry" == "$OTA_PRODUCT/"* ]] && selected+=("$entry")
+		done
+		CHANNELS=("${selected[@]}")
+		;;
+	*) echo "Unexpected OTA_PRODUCT: $OTA_PRODUCT" >&2; exit 1 ;;
+esac
 
 echo "==> Downloading $RELEASE_REPO release $RELEASE_TAG"
 mkdir -p "$RELEASE_DIR"
@@ -73,9 +86,7 @@ done
 
 echo "==> Verifying served files against the release checksums"
 failed=0
-for artifact in latest32c6ins_en latest32c6ins_ru \
-	latest32c3_en latest32c3_ru \
-	latest32c6urb_en latest32c6urb_ru; do
+for artifact in $(for entry in "${CHANNELS[@]}"; do read -r _ arts <<< "$entry"; echo "$arts"; done); do
 	# firmware downloads <artifact>.bin and checks <artifact>.bin.md5
 	served="$UPD_ROOT/${artifact}.bin"
 	expected="$(tr -d '[:space:]' < "$RELEASE_DIR/$artifact.bin.md5")"

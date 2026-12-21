@@ -52,9 +52,14 @@ runs:
           echo "Unexpected release tag: $RELEASE_TAG" >&2
           exit 1
         fi
-        echo "Serving release $RELEASE_TAG"
+        case "$RELEASE_TAG" in
+          *R-INS_*) OTA_PRODUCT=insight ;;
+          *R-URB_*) OTA_PRODUCT=urban ;;
+          *) OTA_PRODUCT= ;;
+        esac
+        echo "Serving release $RELEASE_TAG (${OTA_PRODUCT:-all products})"
         ssh -i ~/.ssh/ota_deploy_key \
           -o IdentitiesOnly=yes \
           -o ServerAliveInterval=15 \
           -o ServerAliveCountMax=4 \
-          "$OTA_SSH_USER@$OTA_SSH_HOST" "RELEASE_REPO=$GITHUB_REPOSITORY RELEASE_TAG=$RELEASE_TAG bash -s" < scripts/ota-update-server.sh
+          "$OTA_SSH_USER@$OTA_SSH_HOST" "RELEASE_REPO=$GITHUB_REPOSITORY RELEASE_TAG=$RELEASE_TAG OTA_PRODUCT=$OTA_PRODUCT bash -s" < scripts/ota-update-server.sh

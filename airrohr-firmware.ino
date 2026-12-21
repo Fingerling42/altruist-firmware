@@ -817,19 +817,6 @@ static void extractAnalyticsRollupValuesFromSensors(const DynamicJsonDocument &d
 		}
 	}
 
-	if ((!values.temp_indoor.has_current || !values.hum_indoor.has_current) &&
-	    data.containsKey("SCD4x")) {
-		JsonObjectConst scd = data["SCD4x"].as<JsonObjectConst>();
-		if (!values.temp_indoor.has_current && scd.containsKey("temperature")) {
-			const float v = scd["temperature"]["value"].as<float>();
-			if (validTemp(v)) { values.temp_indoor.current = v; values.temp_indoor.has_current = true; }
-		}
-		if (!values.hum_indoor.has_current && scd.containsKey("humidity")) {
-			const float v = scd["humidity"]["value"].as<float>();
-			if (validHumidity(v)) { values.hum_indoor.current = v; values.hum_indoor.has_current = true; }
-		}
-	}
-
 	if (!cfg::standalone && data.containsKey(urban_key)) {
 		JsonObjectConst urban = data[urban_key].as<JsonObjectConst>();
 		if (urban.containsKey("SDS_P1")) {

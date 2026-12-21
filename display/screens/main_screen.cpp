@@ -606,19 +606,6 @@ void extractMainScreenValues(const JsonDocument &doc, main_screen_values_t &valu
             }
         }
     }
-
-    // SCD4x T/H only if BME680 climate is missing (standalone CO2 path).
-    if (data.containsKey("SCD4x")) {
-        auto scd = data["SCD4x"];
-        if (!isValidRange(values.temp_indoor, -40, 80) && scd.containsKey("temperature")) {
-            float temp = scd["temperature"]["value"].as<float>();
-            values.temp_indoor = isValidRange(temp, -40, 80) ? temp : -1000;
-        }
-        if (!isValidRange(values.hum_indoor, 0, 100) && scd.containsKey("humidity")) {
-            float hum = scd["humidity"]["value"].as<float>();
-            values.hum_indoor = isValidRange(hum, 0, 100) ? hum : -1;
-        }
-    }
 }
 
 static bool isTempNoData(float value) {
