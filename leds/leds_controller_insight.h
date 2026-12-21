@@ -20,7 +20,13 @@ enum class ColorName {
     BLUE_LED,
     ORANGE_LED,
     YELLOW_LED,
-    DARKBLUE_LED
+    DARKBLUE_LED,
+    PURPLE_LED,
+    VIOLET_LED,
+    MAGENTA_LED,
+    BROWN_LED,
+    RUST_LED,
+    REDBROWN_LED
 };
 
 // Sensor threshold configurations
@@ -106,7 +112,8 @@ class LedControllerInsight {
         void _resetAlertRuntime();
         void _sampleAlerts();
         void _applyAlertBrightness();
-        uint32_t _alertColor(float severity);
+        uint32_t _alertColorCo2(float severity);
+        uint32_t _alertColorPm(float severity);
         void _paintBreathe(uint8_t from, uint8_t to_ex, uint32_t color, float envelope, unsigned long now);
         void _paintSolid(uint8_t from, uint8_t to_ex, uint32_t color, float envelope,
                          bool fade_keep_hue = false);
@@ -119,6 +126,12 @@ class LedControllerInsight {
                 case ColorName::DARKBLUE_LED:   return pixels.Color(1, 110, 227);
                 case ColorName::YELLOW_LED: return pixels.Color(255, 255, 0);
                 case ColorName::ORANGE_LED: return pixels.Color(245, 102, 7);
+                case ColorName::PURPLE_LED: return pixels.Color(160, 40, 255);
+                case ColorName::VIOLET_LED: return pixels.Color(120, 0, 200);
+                case ColorName::MAGENTA_LED: return pixels.Color(200, 0, 140);
+                case ColorName::BROWN_LED: return pixels.Color(200, 48, 10);
+                case ColorName::RUST_LED: return pixels.Color(220, 28, 6);
+                case ColorName::REDBROWN_LED: return pixels.Color(230, 14, 3);
             }
             return 0;
         }
@@ -129,6 +142,12 @@ class LedControllerInsight {
             if (color == pixels.Color(1, 110, 227)) return "DARKBLUE";
             if (color == pixels.Color(245, 102, 7)) return "ORANGE";
             if (color == pixels.Color(255, 255, 0)) return "YELLOW";
+            if (color == pixels.Color(160, 40, 255)) return "PURPLE";
+            if (color == pixels.Color(120, 0, 200)) return "VIOLET";
+            if (color == pixels.Color(200, 0, 140)) return "MAGENTA";
+            if (color == pixels.Color(200, 48, 10)) return "BROWN";
+            if (color == pixels.Color(220, 28, 6)) return "RUST";
+            if (color == pixels.Color(230, 14, 3)) return "REDBROWN";
             return "NONE";
         }
         // Sensor threshold configuration structure
