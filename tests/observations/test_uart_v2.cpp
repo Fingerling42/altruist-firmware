@@ -31,7 +31,7 @@ static void success(Telemetry &t, std::vector<Metric> &m, uint64_t now,
   for (Metric &metric : m)
     if ((mask & (1u << metric.channel)) && !(failed & (1u << metric.channel)))
       CHECK(metric.update(24, now));
-  if (noise) CHECK(noise->successfulBlock(now));
+  if (noise) CHECK(noise->successfulBlock(now, 24));
 }
 
 static size_t emit(const char *scenario, Telemetry &t, const Settings &s,
@@ -124,7 +124,9 @@ static void noiseStatistics() {
   success(t, m, 300100, 1, 0, &n);
   CHECK(n.windows[0].blocks == 599 && n.current.blocks == 1);
   CHECK(n.current.seq == 2 && n.current.active == 0);
+  CHECK(n.intervalBlocks == 600 && n.intervalLevelSum == 600 * 24);
   emit("noise", t, s, m, 300100, &n);
+  CHECK(n.intervalBlocks == 0 && n.intervalLevelSum == 0);
   CHECK(n.setPause(301100, 1, true));
   t.setState(0, State::Waiting, "sds_active");
   emit("noise", t, s, m, 301100, &n);

@@ -81,6 +81,19 @@ transport body or signature. wifi=1 means station association, not verified IP
 readiness. Periodic HEALTH and acceptance sensor readings are not introduced in
 release. Ordinary /serial polling does not generate status records.
 
+Debug firmware with HEALTH telemetry repeats the startup BUILD line on USB
+after each periodic HEALTH (normally once a minute) unless USB logging is
+temporarily muted for Improv. This lets a late capture identify the running
+image without web access. BOOT is emitted only at startup. A repeated BUILD
+does not establish the reset cause or indicate another boot.
+
+On Insight with the 4.2-inch panel, debug reports each failed BUSY wait
+as a display subsystem error `busy_timeout`, including during initialization.
+`epd_stuck` marks the start of reset and full refresh recovery. The retry
+emits the event `epd_retry_busy_released` or the error `epd_retry_timeout`.
+Several records can describe one incident. BUSY going low only confirms
+the end of the wait. Check the image on the physical panel.
+
 Release log tail: fixed 2048 bytes in RAM; full old records are evicted before
 inserting support lines. Writes never wait for free space; a slow/absent browser
 cannot accumulate unbounded memory. Debug uses its existing 511-byte capacity;
@@ -102,10 +115,18 @@ Local debug JSON carries standard Urban/Insight readings, including
 BME680 `voc_ppb`, VOC index/level/count and gas resistance/baseline, before uplink
 selection. `voc_ppb` is an integer relative MOS/ABC scale, 0–10000 with JSON
 unit `ppb`, not laboratory TVOC. Constant zero or nonzero values are valid;
-`voc_level=-1` signals an invalid gas reading. Successful protobuf skips legacy
+`voc_level=-1` means the estimate is unavailable. Successful protobuf skips legacy
 PAYLOAD but does not eliminate local JSON.
 Versioned UART snapshots add measurement identity, timing and device context for
 late attachment. Release emits no periodic HEALTH or sensor measurements.
+
+The first station connection with an IP address starts SNTP even when the
+retained clock already has a plausible date. A single local clock read checks
+the year before a retry, independent of the millisecond tick. Debug HEALTH reports `unix_s`
+from the device clock in whole seconds. Compare with UTC receipt time on a
+synchronized host. Clock initialization, rounding, USB buffering and host
+delays all affect the difference. A plausible value alone cannot confirm
+network synchronization or explain an HTTP error.
 
 System output outside application logging controls includes ROM/bootloader
 output, early startup before application hooks and panic output from the precompiled ESP-IDF. Suppressing all
@@ -118,9 +139,31 @@ are diagnostics, not POST delivery outcomes. Operational LOG uses the distinct
 `connectivity/health_failed` event at Info, without host/payload/response data.
 POST and local send failures use delivery events.
 
+Debug Map attempts and outcomes carry `route=cps` for protobuf, `route=legacy`
+for JSON/CSV or `route=shared` for a preflight failure before route selection.
+One send sequence can include a failed CPS attempt and a legacy fallback.
+On failure, `final=0` means legacy fallback was enabled at that point.
+Wait for another outcome with the same sequence. A success or a failure
+with `final=1` closes the sequence. A server response alone cannot confirm
+that a reading appeared on the map.
+
 PAYLOAD diagnostics contain only channel, encoding, encrypted flag and payload
 length. Sensor samples are not included. Local sensor measurements are emitted
 separately as versioned UART snapshots.
+
+Debug firmware checks the byte count for each CSV line, including CRLF.
+A short header write stops the append before the data row. A short row
+write counts as a failure. After a complete write it reopens the CSV while
+holding the SD lock. It checks the size change, row boundary, new header
+if written and the exact row bytes. A match emits `[SUBSYSTEM] event
+subsystem=sd reason=csv_verified sensor=...`. A failed read or mismatch emits
+an error with `reason=csv_readback_failed`. Neither event includes the row.
+For a nonempty file, debug checks the existing header and the trailing
+newline before appending. An incomplete read or invalid header stops that
+append with `csv_header_read_failed`. Failure to reopen the file for append
+reports `csv_reopen_failed`. Preserve the file for inspection in both cases.
+This tests immediate readback. It cannot establish persistence across power
+loss, the accuracy of the measurement or the integrity of older rows.
 
 ## Versioned sensor UART snapshots
 
@@ -148,20 +191,33 @@ use two completed 300-second active windows and a current window; only the
 bounded 20-second allowance per actual SDS cycle can be excluded. Blocking
 worker operations may delay publication; intervals are rate limits, not deadlines.
 
-BME680 gas and ICS43434 currently declare acquisition-only `probes` in the same
-snapshot. They report raw gas transfer/status/resistance, or I²S result/byte
-count/raw signal extrema. Their measurement counters and identities remain zero
-and values null with `waiting/driver_unverified`. A complete varying I²S block
-and new nonzero gas data demonstrate activity without certifying calibrated noise
-or valid gas/VOC measurements. Probe collection does not alter driver acceptance,
-FFT/calibration, aggregate reset behavior or API/uplink/SD values.
+Use the full Urban profile for ICS43434. Each successful I²S block advances
+`main.ok_total`, noise block statistics and both running dBA aggregates
+(`noiseAvg`, `noiseMax`) with one completion time. The first reading during
+initialization counts. Snapshots can skip intermediate identities. Resetting
+the send aggregate never resets the UART counters. SDS pauses add no cycles.
+For a shared sound check, `noise.interval` reports `successful_blocks` and
+`level_sum_dba`, the sum of the same integer block levels used for noiseAvg.
+Both restart at each formed snapshot, independently of sends and rate windows.
+Divide only for nonempty intervals. This relative response indicator is an
+arithmetic mean of block levels, not an energy-equivalent sound level.
+The debug sensor requires a complete, varying block with at least one sample
+off the rails. Failed starts, short reads, inactive input and unusable numeric
+results keep the previous successful identities and record a failed cycle.
+Neither build converts non-finite or out-of-range levels to unsigned readings.
+Numerical readings alone do not verify calibration or acoustic coupling.
 
-The tester requires an explicitly selected activity profile to accept these
-channels with WARN; ordinary full acceptance rejects acquisition-only evidence.
-New activity after capture baseline is required. Full measurement checks remain
-in force for all other channels. Detailed probe schema and limitations belong to
-the tester `docs/sensor-log-patterns.md`, section "Acquisition probes and limited
-activity profiles".
+BME680 reports two channels per acquisition. A failed transfer fails both.
+Missing gas-valid (0x20), heater-stable (0x10) or positive resistance fails
+only gas. After the first cycle, `_observations.gas_reading` records raw
+`status`, `resistance` (decimal ohms), driver `error` and the VOC calculation
+state. Successful gas cycles refresh resistance, baseline and the daily spike
+count. Only `voc=updated` advances the three identities for ppb, index and
+level. With no reference (`warming`) or a temperature drop (`cooling`), they
+stay null until first calculated, then retain their last values and times.
+Failed cycles (`unavailable`) preserve previous readings. Use the full
+Insight profile. This checks fresh calculations without certifying gas
+accuracy or long-term baseline quality.
 
 Up to 16 metrics and 8192 serialized UTF-8 bytes per line are supported. A
 8192-byte temporary JSON pool on ESP32 is checked independently from serialized length;

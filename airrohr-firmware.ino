@@ -717,18 +717,20 @@ static void setupNetworkTime() {
 }
 
 static bool networkTimeValid() {
+	// getLocalTime(..., 0) skips its first poll if millis() advances between reads.
+	const time_t now = time(nullptr);
 	struct tm timeinfo;
-	return getLocalTime(&timeinfo, 0);
+	return localtime_r(&now, &timeinfo) && timeinfo.tm_year > (2016 - 1900);
 }
 
-/** Start/retry SNTP once STA has an address. Boot used to call this only if Wi-Fi
- *  was already up in setup(); after a power cut the router may still be down then,*/
+/** Start SNTP on the first usable STA link, including after a warm reset. */
 static void maybeEnsureNetworkTime(bool force) {
 	static unsigned long last_sntp_ensure_ms = 0;
 	if (!wifiStaLinkReady()) {
 		return;
 	}
-	if (networkTimeValid()) {
+	// A retained RTC can have a plausible year while several seconds behind UTC.
+	if (last_sntp_ensure_ms != 0 && networkTimeValid()) {
 		return;
 	}
 	const unsigned long min_gap_ms = force ? 2000UL : 30000UL;
@@ -1741,7 +1743,7 @@ void setup(void) {
 		}
 	}
 
-	// TZ conversion does not need Wi‑Fi; apply even if SNTP is skipped because RTC already has UTC.
+	// Local time conversion is available before Wi-Fi and SNTP.
 	applyConfiguredTimezone();
 	debug_outln_info(F("Timezone: "), cfgPosixTimezone());
 	// Configure SNTP only after TCP/IP + WiFi are up (C6 asserts if configTzTime runs earlier).

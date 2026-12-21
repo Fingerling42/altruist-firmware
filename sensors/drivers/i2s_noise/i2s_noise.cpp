@@ -33,20 +33,20 @@
 // Weighting lists
 static float aweighting[] = A_WEIGHTING;
 
-// measurement buffers, filled by core 0, read by core 1
 static Measurement aMeasurement( aweighting);
-
-// task semaphores
-static bool audioRequest = false;
-static bool audioReady = false;
-static bool sound = false;
-
 static SoundSensor soundSensor;
 #if defined(ALTRUIST_BUILD_DEBUG)
 #include <esp_timer.h>
 uart_v2::Probe &i2sDebugProbe() {
   static uart_v2::Probe probe;
   return probe;
+}
+
+static void recordSetupFailure(const char *reason) {
+  auto &probe = i2sDebugProbe();
+  probe.bytes = 0;
+  probe.hasSignal = false;
+  probe.record(static_cast<uint64_t>(esp_timer_get_time()) / 1000, false, false, reason);
 }
 #endif
 
@@ -57,28 +57,32 @@ bool initI2sSound() {
 bool fetchSensorI2sSound(uint8_t *max_noise, float *mean_noise) {
   if (!initI2sSound()) {
 #if defined(ALTRUIST_BUILD_DEBUG)
-    auto &probe = i2sDebugProbe();
-    probe.bytes = 0;
-    probe.hasSignal = false;
-    probe.record(static_cast<uint64_t>(esp_timer_get_time()) / 1000, false, false, "init_failed");
+    recordSetupFailure("init_failed");
 #endif
     return false;
   }
-  if (!soundSensor.running()) {
-    if (!soundSensor.start()) {
-      soundSensor.disable();
-      return false;
-    }
-  }
-  float *energy = soundSensor.readSamples();
-  if (!energy) {
-    soundSensor.stop();
+  if (!soundSensor.running() && !soundSensor.start()) {
+#if defined(ALTRUIST_BUILD_DEBUG)
+    recordSetupFailure("read_failed");
+#endif
     soundSensor.disable();
     return false;
   }
+  float *energy = soundSensor.readSamples();
+  soundSensor.stop();
+  soundSensor.disable();
+  if (!energy) return false;
 
   aMeasurement.update(energy);
   aMeasurement.calculate();
+
+  // Zero energy yields -inf. Neither output may be cast to an unsigned
+  // integer until both levels are finite and representable.
+  if (!isfinite(aMeasurement.avg) || !isfinite(aMeasurement.max) ||
+      aMeasurement.avg < 0 || aMeasurement.max < 0 ||
+      aMeasurement.avg >= 256 || aMeasurement.max >= 256) {
+    return false;
+  }
 
   if (mean_noise) {
     *mean_noise = aMeasurement.avg;
@@ -86,8 +90,6 @@ bool fetchSensorI2sSound(uint8_t *max_noise, float *mean_noise) {
   if (max_noise) {
     *max_noise = static_cast<uint8_t>(aMeasurement.max);
   }
-  soundSensor.stop();
-  soundSensor.disable();
   return true;
 }
 

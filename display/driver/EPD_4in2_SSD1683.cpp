@@ -33,6 +33,9 @@
 
 #include "EPD_4in2_SSD1683.h"
 #include "../../defines.h"
+#if defined(ALTRUIST_BUILD_DEBUG)
+#include "../../utils.h"
+#endif
 
 const unsigned char LUT_ALL[233]= {  
 // БЛОК 0 — VS0    
@@ -160,7 +163,8 @@ bool EPD_4IN2_V2_ReadBusy(void)
         // Check for timeout
         if (now - start > timeout_ms) {
 #if defined(ALTRUIST_BUILD_DEBUG)
-            Serial.println(F("[EPD] ERROR: busy timeout after 10s! Display may be stuck."));
+            // Some callers, including panel initialization, don't propagate this failure.
+            logSubsystemError(F("display"), F("busy_timeout"));
             Serial.flush();
 #endif
             return false; // Timed out - display stuck

@@ -900,6 +900,8 @@ void logMetrics() {
 	Serial.print(system_metrics.err_sensor);
 	Serial.print(F(" sd_errors="));
 	Serial.print(system_metrics.err_sd_write);
+	Serial.print(F(" unix_s="));
+	Serial.print(static_cast<long long>(time(nullptr)));
 	Serial.print(F(" reset_reason="));
 	Serial.print(system_metrics.reset_reason);
 	Serial.print(F(" reset_code="));
@@ -914,5 +916,9 @@ void logMetrics() {
 	Serial.print(system_metrics.last_section_id);
 	Serial.print(F(" last_section="));
 	Serial.println(system_metrics.last_section);
+	// A USB capture can start long after setup. BOOT remains a one-time event.
+	if (!s_usb_log_quiet) {
+		Serial.print(F(ALTRUIST_BUILD_LINE "\r\n"));
+	}
 #endif
 }

@@ -44,6 +44,42 @@ public:
   }
 };
 
+class GasSensor : public Sensor {
+  uart_v2::GasReading reading;
+public:
+  const char *voc = "warming";
+  uint8_t status = 0xb0;
+  uint32_t resistance = 40000;
+  bool failed = false;
+  GasSensor() : Sensor(300000) {
+    sensor_name = "BME680";
+    timeout = 300000;
+    debugTelemetry.gas = &reading;
+  }
+  bool begin() override { return true; }
+  void _fetch(JsonDocument &data) override {
+    if (failed) {
+      reading.error = -2;
+      debugReadingError("bme680_read_failed");
+      return;
+    }
+    reading.status = status;
+    reading.resistance = resistance;
+    reading.valid = (status & 0x30) == 0x30 && resistance > 0;
+    if (reading.valid) reading.voc = voc;
+    addValueToJSON(data, "temperature", 24.0, "", "°C");
+    addValueToJSON(data, "humidity", 46.0, "", "%");
+    addValueToJSON(data, "pressure", 101300, "", "Pa");
+    // Cached API fields remain populated even when calculations are skipped.
+    addValueToJSON(data, "gas_resistance", 40000, "", "Ohm");
+    addValueToJSON(data, "gas_baseline", 39000, "", "Ohm");
+    addValueToJSON(data, "voc_level", 0, "", "");
+    addValueToJSON(data, "voc_index", 10, "", "");
+    addValueToJSON(data, "voc_ppb", 200, "", "ppb");
+    addValueToJSON(data, "voc_spikes_today", 2, "", "");
+  }
+};
+
 class PMWindow : public Sensor {
 public:
   bool ready = false;
@@ -70,6 +106,39 @@ static void emit(const char *scenario, Sensor &sensor) {
 }
 
 int main() {
+  {
+    GasSensor gas;
+    DynamicJsonDocument readings(4096);
+    gas.debugPrepare();
+    emit("measured_gas", gas);
+    auto measure = [&]() {
+      fakeNow += 300000;
+      gas.fetch(readings);
+      emit("measured_gas", gas);
+      CHECK(!readings.containsKey("_observations"));
+    };
+    measure();
+    gas.voc = "updated";
+    measure();
+    gas.voc = "cooling";
+    measure();
+    gas.voc = "updated";
+    for (uint8_t status : {0xa0, 0x90, 0x80}) {
+      gas.status = status;
+      measure();
+    }
+    gas.status = 0xb0;
+    gas.resistance = 0;
+    measure();
+    gas.failed = true;
+    measure();
+    gas.failed = false;
+    gas.resistance = 40000;
+    measure();
+    measure();
+    fakeNow = 0;
+    Serial.output.clear();
+  }
   DynamicJsonDocument data(4096);
   Reading lost("BME280");
   lost.debugPrepare();

@@ -85,16 +85,22 @@ def main():
         subprocess.run(
             [
                 "g++",
-                "-std=gnu++20",
+                # ArduinoJson 6.18 uses constructor template-ids, removed in C++20.
+                "-std=gnu++17",
                 "-Wall",
                 "-Wextra",
                 "-Werror",
-                "-Wno-unused-variable",
                 "-include",
                 "Arduino.h",
                 "-DALTRUIST_BUILD_DEBUG",
                 "-DESP32",
                 "-D__DEFINES_H__",
+                "-Dutils_h",
+                "-Dintl_h",
+                '-DINTL_NOISE_MAX="Max"',
+                '-DINTL_NOISE_MEAN="Average"',
+                "-DARDUINOJSON_ENABLE_ARDUINO_STRING=1",
+                "-I" + str(headers),
                 "-DI2S_PIN_BCLK=7",
                 "-DI2S_PIN_WS=6",
                 "-DI2S_PIN_DOUT=-1",
@@ -102,6 +108,7 @@ def main():
                 "-I" + str(tests / "stubs"),
                 "-I" + str(ROOT),
                 str(tests / "test_i2s_probe.cpp"),
+                str(ROOT / "sensors/i2s_noise_sensor.cpp"),
                 *[
                     str(drivers / name)
                     for name in (
@@ -116,7 +123,7 @@ def main():
             ],
             check=True,
         )
-        subprocess.run([i2s], check=True)
+        output += subprocess.check_output([i2s], text=True)
         # No telemetry implementation is compiled into a release translation unit.
         released = subprocess.check_output(
             ["g++", "-std=c++11", "-E", "-P", "-x", "c++", "-I" + str(ROOT), "-"],
@@ -295,6 +302,58 @@ def main():
     assert probe["channels"]["main"]["ok_total"] == "0"
     assert probe["probes"]["main"]["attempts_total"] == "1212"
     assert probe["probes"]["main"]["activity_total"] == "1211"
+
+    gas = [json.loads(row) for row in streams["measured_gas"]]
+    assert len(gas) == 11
+    for row, env_seq, gas_seq, voc_seq in zip(
+        gas,
+        (0, 1, 2, 3, 4, 5, 6, 7, 7, 8, 9),
+        (0, 1, 2, 3, 3, 3, 3, 3, 3, 4, 5),
+        (0, 0, 1, 1, 1, 1, 1, 1, 1, 2, 3),
+        strict=True,
+    ):
+        meta = row["_observations"]
+        assert "probes" not in meta
+        assert int(meta["channels"]["environment"]["ok_total"]) == env_seq
+        assert int(meta["channels"]["gas"]["ok_total"]) == gas_seq
+        for name in ("gas_resistance", "gas_baseline", "voc_spikes_today"):
+            assert int(row["BME680"][name]["observation"]["seq"]) == gas_seq
+        for name in ("voc_ppb", "voc_index", "voc_level"):
+            assert int(row["BME680"][name]["observation"]["seq"]) == voc_seq
+    assert gas[1]["BME680"]["voc_ppb"]["value"] is None
+    assert gas[3]["BME680"]["voc_ppb"]["observation"]["state"] == "waiting"
+    assert gas[8]["_observations"]["gas_reading"]["error"] == -2
+    failures = gas[-1]["_observations"]["failures"]["recent"]
+    assert [f["channels"] for f in failures] == [["gas"]] * 4 + [["environment", "gas"]]
+    assert gas[-1]["_observations"]["channels"]["gas"]["last_recovered_ms"] == "2700000"
+
+    measured = [json.loads(row) for row in streams["measured_i2s"]]
+    assert len(measured) == 7
+    previous = 0
+    for row, count in zip(measured, (1, 2, 2, 2, 2, 2, 3), strict=True):
+        meta = row["_observations"]
+        assert "probes" not in meta
+        assert int(meta["noise"]["successful_blocks_total"]) == count
+        interval = meta["noise"]["interval"]
+        blocks = count - previous
+        assert int(interval["successful_blocks"]) == blocks
+        assert 20 * blocks <= int(interval["level_sum_dba"]) <= 130 * blocks
+        previous = count
+        for name in ("noiseAvg", "noiseMax"):
+            metric = row["ICS43434"][name]
+            assert metric["units"] == "dBA" and 20 <= metric["value"] <= 130
+            assert int(metric["observation"]["seq"]) == count
+            assert metric["observation"]["measured_ms"] == meta["noise"]["last_ok_ms"]
+    last = measured[-1]["_observations"]
+    assert last["channels"]["main"]["failed_total"] == "2"
+    assert [f["reason"] for f in last["failures"]["recent"]] == [
+        "i2s_short_read", "i2s_no_activity"
+    ]
+    assert int(last["noise"]["sds_pause"]["excluded_ms_total"]) == 20000
+    assert any(
+        f["code"] == "SENSOR_ERROR_BUDGET"
+        for f in observation_findings(trackers["measured_i2s"].as_dict(), reference_time=None)
+    )
 
     # Use the actual supplied profiles, including their normalized null fields.
     from altruist_tester.config import load_tester_config

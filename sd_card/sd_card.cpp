@@ -3,6 +3,9 @@
 #include "sd_card.h"
 #include "../defines.h"
 #include "../utils.h"
+#if defined(ALTRUIST_BUILD_DEBUG)
+#include "csv_readback.h"
+#endif
 #include <algorithm>
 
 bool sdCardLockWithYield(uint32_t total_timeout_ms);
@@ -338,7 +341,9 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
     String filename = _getCurrentDateFileName();
     String fullPath = folder + "/" + filename;
 
-    bool fileExists = SD.exists(fullPath);
+#if !defined(ALTRUIST_BUILD_DEBUG)
+    const bool fileExists = SD.exists(fullPath);
+#endif
     File file = SD.open(fullPath, FILE_APPEND);
     if (!file) {
         debug_outln_info(F("[SDCardLogger] Failed to open file: "), fullPath);
@@ -362,7 +367,11 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
 
     String header = "timestamp";
     String values = String((unsigned long)timestamp);
+#if defined(ALTRUIST_BUILD_DEBUG)
+    bool write_header = file.size() == 0;
+#else
     bool write_header = (!fileExists || file.size() == 0);
+#endif
 
     if (!write_header) {
         // Keep column order of the existing daily file so graphs keep reading
@@ -370,20 +379,39 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
         file.close();
         File peek = SD.open(fullPath, FILE_READ);
         String existing_header;
+#if defined(ALTRUIST_BUILD_DEBUG)
+        bool complete = false;
+#endif
         if (peek) {
             existing_header = peek.readStringUntil('\n');
+#if defined(ALTRUIST_BUILD_DEBUG)
+            complete = completeCsvHeader(peek, existing_header.length());
+#endif
             existing_header.trim();
             peek.close();
         }
-        file = SD.open(fullPath, FILE_APPEND);
-        if (!file) {
-            debug_outln_info(F("[SDCardLogger] Failed to reopen file: "), fullPath);
+        std::vector<String> cols;
+        splitCsvLine(existing_header, cols);
+        const bool valid_header = cols.size() >= 2 && cols[0] == "timestamp";
+#if defined(ALTRUIST_BUILD_DEBUG)
+        // A second header in an existing file could pass the append check.
+        if (!complete || !valid_header || std::any_of(cols.begin(), cols.end(),
+                [](const String &column) { return column.length() == 0; })) {
+            logSubsystemError(F("sd"), F("csv_header_read_failed"), String(F("sensor=")) + sensorName);
             g_sd_csv_write_fail++;
             return;
         }
-        std::vector<String> cols;
-        splitCsvLine(existing_header, cols);
-        if (cols.size() >= 2 && cols[0] == "timestamp") {
+#endif
+        file = SD.open(fullPath, FILE_APPEND);
+        if (!file) {
+            debug_outln_info(F("[SDCardLogger] Failed to reopen file: "), fullPath);
+#if defined(ALTRUIST_BUILD_DEBUG)
+            logSubsystemError(F("sd"), F("csv_reopen_failed"), String(F("sensor=")) + sensorName);
+#endif
+            g_sd_csv_write_fail++;
+            return;
+        }
+        if (valid_header) {
             header = existing_header;
             values = String((unsigned long)timestamp);
             for (size_t i = 1; i < cols.size(); i++) {
@@ -395,6 +423,9 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
         }
     }
 
+#if defined(ALTRUIST_BUILD_DEBUG)
+    const size_t before = file.size();
+#endif
     if (write_header) {
         for (const auto &kv : fields) {
             header += ",";
@@ -402,25 +433,53 @@ void SDCard::_logCSVRow(const String& sensorName, time_t timestamp,
             values += ",";
             values += String(kv.second, 2);
         }
-        if (file.println(header)) {
-            debug_outln_verbose(F("[SDCardLogger] Header writed: "), header);
-        } else {
+        const size_t headerBytes = file.println(header);
+#if defined(ALTRUIST_BUILD_DEBUG)
+        if (headerBytes != header.length() + 2) {
+#else
+        if (!headerBytes) {
+#endif
             debug_outln_info(F("Can't write header "));
             logSubsystemError(F("sd"), F("csv_header_write_failed"), String(F("path=")) + fullPath + F(" sensor=") + sensorName);
+#if defined(ALTRUIST_BUILD_DEBUG)
+            // Never append a data row to a partial header.
+            file.close();
+            incrementSDWriteError();
+            g_sd_csv_write_fail++;
+            return;
+#endif
+        } else {
+            debug_outln_verbose(F("[SDCardLogger] Header written: "), header);
         }
     }
 
-    if (file.println(values)) {
+    const size_t written = file.println(values);
+    file.close();
+#if defined(ALTRUIST_BUILD_DEBUG)
+    if (written == values.length() + 2) {
+#else
+    if (written) {
+#endif
         debug_outln_verbose(F("[SDCardLogger] Logged to: "), fullPath);
         debug_outln_verbose(F("[SDCardLogger] Data: "), values);
         g_sd_csv_write_ok++;
+#if defined(ALTRUIST_BUILD_DEBUG)
+        // The SD lock still covers this append. Do not copy CSV contents to the event.
+        File check = SD.open(fullPath, FILE_READ);
+        const bool verified = check && verifyCsvAppend(check, before, header, write_header, values);
+        check.close();
+        if (verified) {
+            logSubsystemEvent(F("event"), F("sd"), F("csv_verified"), String(F("sensor=")) + sensorName);
+        } else {
+            logSubsystemError(F("sd"), F("csv_readback_failed"), String(F("sensor=")) + sensorName);
+        }
+#endif
     } else {
         debug_outln_info(F("[SDCardLogger] Can't write data: "));
         logSubsystemError(F("sd"), F("csv_data_write_failed"), String(F("path=")) + fullPath + F(" sensor=") + sensorName);
         incrementSDWriteError();
         g_sd_csv_write_fail++;
     }
-    file.close();
 }
 
 

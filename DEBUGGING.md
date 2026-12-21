@@ -223,12 +223,15 @@ project controls the log output.
 Sensors Connectivity uploads emit their own stable machine-readable UART events:
 
 ```text
-[CONNECTIVITY] attempt channel=sensors-connectivity seq=12
-[CONNECTIVITY] success channel=sensors-connectivity seq=12 host=example.host code=200
-[CONNECTIVITY] failed channel=sensors-connectivity seq=12 reason=http_error host=example.host code=403 response_len=128
+[CONNECTIVITY] attempt channel=sensors-connectivity seq=12 route=cps region=global host=example.host
+[CONNECTIVITY] failed channel=sensors-connectivity seq=12 route=cps final=0 reason=http_error host=example.host code=500
+[CONNECTIVITY] attempt channel=sensors-connectivity seq=12 route=legacy region=global host=backup.host
+[CONNECTIVITY] success channel=sensors-connectivity seq=12 route=legacy region=global host=backup.host code=200
 ```
 
-The `[CONNECTIVITY]` lines describe the HTTP upload attempt and final result.
+The `[CONNECTIVITY]` lines describe HTTP attempts, local failures and outcomes.
+Here the same sequence succeeds through the legacy fallback after a CPS
+failure. See [the route and final flags](DIAGNOSTICS.md).
 `[Map#...]` lines are verbose diagnostics for host selection and HTTP details,
 not part of the automated tester contract.
 

@@ -103,6 +103,7 @@ class DiagnosticsProfiles(unittest.TestCase):
                     self.assertIn("HardwareSerial::write(data, len)", output)
                     self.assertNotIn('"[SUBSYSTEM] "', output)
                     self.assertNotIn('"[HEALTH] uptime="', output)
+                    self.assertNotIn('" unix_s="', output)
                     self.assertIn("project_diagnostics_enabled = false", output)
 
     def test_debug_sensor_snapshots(self):
@@ -146,12 +147,65 @@ class DiagnosticsProfiles(unittest.TestCase):
         self.assertIn('F("health_failed")', health)
         self.assertNotIn("Serial.print", health)
 
+    def test_connectivity_routes_are_explicit_and_debug_only(self):
+        path = ROOT / "apis/robonomics_http_api.cpp"
+        output = preprocess(path, ["ESP32", "ALTRUIST_BUILD_DEBUG"])
+        release = preprocess(path, ["ESP32", "ALTRUIST_FORCE_LOG_LEVEL=5"])
+        for field in ("route=cps", "route=legacy", "route=shared", "final=0", "final=1"):
+            self.assertIn(field, output)
+            self.assertNotIn(field, release)
+        self.assertIn("route == MapRoute::Cps && cfg::map_send_csv", output)
+        legacy = output.index("void RobonomicsHTTPAPI::POSTRequest(const String")
+        cps = output.index("void RobonomicsHTTPAPI::POSTRequest(const uint8_t")
+        for route, code in (("Legacy", output[legacy:cps]), ("Cps", output[cps:])):
+            calls = re.findall(r"logConnectivity(?:Attempt|Success|Failure)\(([^;]+)\);", code)
+            self.assertTrue(calls)
+            self.assertTrue(all("MapRoute::" + route in call for call in calls))
+        self.assertIn('MapRoute::Shared, F("time_not_synced")', output)
+        self.assertIn("MapRoute::Cps, String(protoBuildStatusReason", output)
+        self.assertIn('MapRoute::Legacy, F("encryption_failed")', output)
+
+    def test_csv_readback_only_runs_in_debug(self):
+        path = ROOT / "sd_card/sd_card.cpp"
+        debug = preprocess(path, ["ESP32", "USE_SD_CARD", "ALTRUIST_BUILD_DEBUG"])
+        release = preprocess(path, ["ESP32", "USE_SD_CARD", "ALTRUIST_FORCE_LOG_LEVEL=5"])
+        for marker in ("completeCsvHeader", "csv_header_read_failed", "csv_reopen_failed",
+                       "verifyCsvAppend", "csv_verified", "csv_readback_failed"):
+            self.assertIn(marker, debug)
+            self.assertNotIn(marker, release)
+        self.assertLess(debug.index("csv_header_read_failed"), debug.index("file.println(header)"))
+        header = debug[debug.index("file.println(header)"):debug.index("file.println(values)")]
+        self.assertIn("headerBytes != header.length() + 2", header)
+        for marker in ("csv_header_write_failed", "file.close()", "incrementSDWriteError()",
+                       "g_sd_csv_write_fail++", "return;"):
+            self.assertIn(marker, header)
+        self.assertLess(debug.index("written == values.length() + 2"), debug.index("g_sd_csv_write_ok++"))
+        self.assertIn("if (written)", release)
+        self.assertIn("file.println(values)", release)
+
+    def test_debug_display_timeouts_and_retry(self):
+        flags = ["ESP32", "ALTRUIST_INSIGHT", "DISPLAY_4IN2"]
+        for debug in (False, True):
+            output = "\n".join(preprocess(ROOT / path, flags + (["ALTRUIST_BUILD_DEBUG"] if debug else []))
+                               for path in ("display/driver/EPD_4in2_SSD1683.cpp",
+                                            "display/screens/display_common.cpp"))
+            self.assertIn('"epd_stuck"', output)
+            for reason in ("busy_timeout", "epd_retry_timeout", "epd_retry_busy_released"):
+                self.assertEqual(f'"{reason}"' in output, debug)
+
     def test_debug_structured_events(self):
         paths = ["airrohr-firmware.ino", "utils.cpp", "apis/helpers/message_formatter.cpp",
                  "apis/robonomics_http_api.cpp", "apis/robonomics_datalog_api.cpp"]
         output = "\n".join(preprocess(ROOT / p, ["ALTRUIST_BUILD_DEBUG", "ALTRUIST_HEALTH_TELEMETRY", "ESP32"])
                            for p in paths)
         self.assertIn("Serial.println(F(ALTRUIST_BUILD_LINE));", output)
+        metrics = output.split("void logMetrics() {", 1)[1].split("\n}", 1)[0]
+        self.assertIn("ALTRUIST_BUILD_LINE", metrics)
+        self.assertIn("!s_usb_log_quiet", metrics)
+        self.assertNotIn("[BOOT]", metrics)
+        without_health = preprocess(ROOT / "utils.cpp", ["ESP32", "ALTRUIST_BUILD_DEBUG"])
+        self.assertNotIn("Serial.print(F(ALTRUIST_BUILD_LINE", without_health)
+        self.assertIn('" unix_s="', output)
         for tag in ("BOOT", "LOG", "HEALTH", "PAYLOAD", "DATALOG", "CONNECTIVITY", "SUBSYSTEM"):
             self.assertIn("[" + tag + "]", output)
         for debug in (False, True):

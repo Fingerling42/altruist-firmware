@@ -30,7 +30,7 @@ BME680Sensor::BME680Sensor(unsigned long sending_timeout)
     }
     sensor_name = BME680_SENSOR_NAME;
 #if defined(ALTRUIST_BUILD_DEBUG)
-    debugSetProbe(debugGasProbe);
+    debugTelemetry.gas = &debugGas;
 #endif
 }
 
@@ -111,15 +111,9 @@ void BME680Sensor::_fetch(JsonDocument &data) {
 
         const bool readOk = bme680->performReading();
 #if defined(ALTRUIST_BUILD_DEBUG)
-        auto &probe = debugGasProbe;
-        probe.hasGas = readOk && bme680->debugNewData;
-        probe.gasStatus = bme680->debugStatus;
-        probe.gasResistance = bme680->debugGasResistance;
-        probe.error = bme680->debugReadCode;
-        const bool activity = probe.hasGas && probe.gasResistance > 0;
-        probe.record(debugNowMs(), probe.hasGas, activity,
-          !readOk ? "read_failed" : !probe.hasGas ? "no_new_data" : activity ? "activity" : "no_activity");
-        debugSetProbe(probe);
+        debugGas.status = bme680->debugStatus;
+        debugGas.resistance = bme680->debugGasResistance;
+        debugGas.error = bme680->debugReadCode;
         if (readOk && !bme680->debugNewData) debugReadingError("bme680_no_new_data");
 #endif
         if (!readOk) {
@@ -134,6 +128,9 @@ void BME680Sensor::_fetch(JsonDocument &data) {
         pressure     = bme680->pressure;
         gas_ohm      = bme680->gas_resistance;
         gas_ok       = bme680->gas_valid && gas_ohm > 0;
+#if defined(ALTRUIST_BUILD_DEBUG)
+        debugGas.valid = gas_ok && bme680->debugNewData;
+#endif
         last_gas_status = bme680->gas_status;
         last_gas_range = bme680->gas_range;
         last_gas_variant_id = bme680->gasVariantId();
@@ -813,6 +810,9 @@ uint16_t BME680Sensor::abcToPpb(float r_comp, float r_clean) const {
 
 void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
     (void)fresh_air;
+#if defined(ALTRUIST_BUILD_DEBUG)
+    debugGas.voc = cooling ? "cooling" : "warming";
+#endif
     if (cooling) {
         return;
     }
@@ -830,6 +830,9 @@ void BME680Sensor::applyVocFromAbc(float r_comp, bool cooling, bool fresh_air) {
         return;
     }
     uint16_t raw = abcToPpb(r_comp, r_ref);
+#if defined(ALTRUIST_BUILD_DEBUG)
+    debugGas.voc = "updated";
+#endif
     if (raw < kAbcMinPpb) {
         raw = kAbcMinPpb;
     }
