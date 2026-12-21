@@ -32,7 +32,7 @@ String buildSensorsSocialMapUrl(const char* sensor_ss58, const char* map_type = 
 bool cfgApplyAutoRegion();
 /** True when coords_gps parses to a non-zero lat/lon. */
 bool cfgHasValidMapCoords(double* lat_out = nullptr, double* lon_out = nullptr);
-/** True when Settings → pressure unit is hPa (default is mmHg). */
+/** True when Settings → pressure unit is hPa (the default). */
 bool cfgPressureDisplayHpa();
 /** Short unit for Values / e-ink / graphs: `hPa` or `mmHg`. */
 const char *cfgPressureDisplayUnit();

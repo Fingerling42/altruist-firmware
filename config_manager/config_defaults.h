@@ -83,7 +83,7 @@ namespace cfg {
 	extern char temp_correction[LEN_TEMP_CORRECTION];
 	/** Added to BME280 hPa / BME680 (as hPa, converted to Pa). */
 	extern char pressure_correction[LEN_PRESSURE_CORRECTION];
-	/** Display unit for web / e-ink / graphs: `mmhg` (default) or `hpa`. Map/JSON stay SI. */
+	/** Display unit for web / e-ink / graphs: `hpa` (default) or `mmhg`. Map/JSON stay SI. */
 	extern char pressure_unit[LEN_PRESSURE_UNIT];
 	/** Display unit: `c` (default) or `f`. Map/JSON stay °C. */
 	extern char temp_unit[LEN_TEMP_UNIT];
