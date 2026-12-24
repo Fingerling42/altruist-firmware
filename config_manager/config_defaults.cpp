@@ -51,7 +51,7 @@ namespace cfg {
 	bool send2influx = SEND2INFLUX;
 	bool send2csv = SEND2CSV;
 	bool lora_uart_enabled = false;
-	unsigned lora_uart_sending_intervall_ms = 180000;
+	unsigned lora_uart_sending_intervall_ms = 1800000;
 	char lora_dest_node[LEN_LORA_DEST_NODE] = "";
 
 	bool auto_update = AUTO_UPDATE;
