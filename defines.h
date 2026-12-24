@@ -39,6 +39,8 @@ void firmwareBlockingYieldHook(void);
 #define ALTRUIST_BUILD_TARGET "esp32c3"
 #elif defined(CONFIG_IDF_TARGET_ESP32C6)
 #define ALTRUIST_BUILD_TARGET "esp32c6"
+#elif defined(CONFIG_IDF_TARGET_ESP32S31)
+#define ALTRUIST_BUILD_TARGET "esp32s31"
 #else
 #define ALTRUIST_BUILD_TARGET "unknown"
 #endif
@@ -344,7 +346,7 @@ constexpr const unsigned long URBAN_REDISCOVER_INTERVAL_MS = 5UL * 60UL * 1000UL
 
 #define LED_PIN -1
 
-#elif defined(CONFIG_IDF_TARGET_ESP32C6)
+#elif defined(CONFIG_IDF_TARGET_ESP32C6) || defined(CONFIG_IDF_TARGET_ESP32S31)
 
 // i2s pins
 #ifdef ALTRUIST_URBAN

@@ -11,11 +11,11 @@
 #include <mbedtls/bignum.h>
 #include <mbedtls/md.h>
 #include <mbedtls/private/gcm.h>
-#include <mbedtls/private/sha512.h>
 #include <string.h>
 
 #include <Curve25519.h>
 #include <Ed25519.h>
+#include <SHA512.h>
 #include <address.h>
 
 /*
@@ -203,9 +203,9 @@ bool ed25519PublicToX25519(const uint8_t ed_pk[32], uint8_t x_pk[32]) {
 bool deriveSharedSecretEd25519(const uint8_t sender_sk[32], const uint8_t receiver_ed_pk[32],
 			       uint8_t shared_out[32]) {
 	uint8_t hash[64];
-	if (mbedtls_sha512(sender_sk, 32, hash, 0) != 0) {
-		return false;
-	}
+	SHA512 sha;
+	sha.update(sender_sk, 32);
+	sha.finalize(hash, sizeof(hash));
 	uint8_t scalar[32];
 	memcpy(scalar, hash, 32);
 	// clamp — required for X25519; omitting it breaks the curve
