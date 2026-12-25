@@ -8,6 +8,7 @@ c++ -std=c++17 -Wall -Wextra -Werror \
 	-I "${ROOT}/tests/meshtastic" \
 	-I "${ROOT}/apis/helpers" \
 	"${ROOT}/tests/meshtastic/mbedtls/md.cpp" \
+	"${ROOT}/apis/helpers/transport_frame.cpp" \
 	"${ROOT}/apis/helpers/meshtastic_frame.cpp" \
 	"${ROOT}/tests/meshtastic/test_frame.cpp" \
 	-o "${OUT}"
