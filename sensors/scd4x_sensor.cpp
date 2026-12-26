@@ -72,7 +72,11 @@ void SCD4xSensor::_fetch(JsonDocument &data) {
         debug_outln_verbose(F("SCD4x temperature: "), String(last_temerature_value));
         debug_outln_verbose(F("SCD4x humidity: "), String(last_humidity_value));
 
-        // SCD41 sits on warm parts of the board and reads high; Insight climate comes from BME680 only.
+#if defined(ALTRUIST_BUILD_DEBUG)
+        // Keep the full SCD41 sample on UART. Only BME680 supplies public climate data.
+        debugRecordMetric("temperature", last_temerature_value);
+        debugRecordMetric("humidity", last_humidity_value);
+#endif
         addValueToJSON(data, F("co2"), last_co2_value, INTL_CO2, F("ppm"));
     }
 }

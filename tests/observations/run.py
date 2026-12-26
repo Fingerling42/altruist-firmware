@@ -58,28 +58,29 @@ def main():
         )
         output = subprocess.check_output([binary], text=True)
         tests = ROOT / "tests/observations"
-        adapter = str(Path(directory) / "sensor-adapter")
-        subprocess.run(
-            [
-                "g++",
-                "-std=c++11",
-                "-Wall",
-                "-Wextra",
-                "-Werror",
-                "-pedantic",
-                "-DALTRUIST_BUILD_DEBUG",
-                "-Dutils_h",
-                "-DARDUINOJSON_ENABLE_ARDUINO_STRING=1",
-                "-I" + str(tests / "stubs"),
-                "-I" + str(ROOT),
-                "-I" + str(headers),
-                str(tests / "test_sensor_adapter.cpp"),
-                "-o",
-                adapter,
-            ],
-            check=True,
-        )
-        output += subprocess.check_output([adapter], text=True)
+        for source in ("test_sensor_adapter.cpp", "test_scd4x.cpp"):
+            adapter = str(Path(directory) / "sensor-adapter")
+            subprocess.run(
+                [
+                    "g++",
+                    "-std=c++11",
+                    "-Wall",
+                    "-Wextra",
+                    "-Werror",
+                    "-pedantic",
+                    "-DALTRUIST_BUILD_DEBUG",
+                    "-Dutils_h",
+                    "-DARDUINOJSON_ENABLE_ARDUINO_STRING=1",
+                    "-I" + str(tests / "stubs"),
+                    "-I" + str(ROOT),
+                    "-I" + str(headers),
+                    str(tests / source),
+                    "-o",
+                    adapter,
+                ],
+                check=True,
+            )
+            output += subprocess.check_output([adapter], text=True)
         i2s = str(Path(directory) / "i2s-probe")
         drivers = ROOT / "sensors/drivers/i2s_noise"
         subprocess.run(

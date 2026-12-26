@@ -52,6 +52,15 @@ protected:
     assert(debugMetricCount < MaxDebugMetrics);
     debugMetrics[debugMetricCount++] = uart_v2::Metric(name, units, channel);
   }
+  void debugRecordMetric(const String &name, double value) {
+    for (size_t i = 0; i < debugMetricCount; ++i) {
+      if (name == debugMetrics[i].name) {
+        debugValues[i] = value;
+        debugWritten |= 1u << i;
+        return;
+      }
+    }
+  }
   void debugCompleteCycle(bool ok, const char *reason = "read_failed") {
     if (!debugPrepared) return;
     const auto *gas = debugTelemetry.gas;
@@ -62,7 +71,9 @@ protected:
       reason = "gas_invalid";
     }
     for (size_t i = 0; i < debugMetricCount; ++i) {
-      if (!(debugWritten & (1u << i)) || !isfinite(debugValues[i]))
+      const bool missing = !(debugWritten & (1u << i));
+      if (missing && ok && (!gas || gas->valid)) reason = "missing_debug_metric";
+      if (missing || !isfinite(debugValues[i]))
         failed |= 1u << debugMetrics[i].channel;
     }
     const uint64_t now = debugNowMs();
@@ -127,14 +138,8 @@ protected:
     measObj[F("value")] = value;
     _jsonUpdated = true;
 #if defined(ALTRUIST_BUILD_DEBUG)
-    if (debugPrepared && debugKind != uart_v2::Kind::Noise) {
-      for (size_t i = 0; i < debugMetricCount; ++i) {
-        if (meas_id == debugMetrics[i].name && !measObj[F("value")].isNull()) {
-          debugValues[i] = measObj[F("value")].as<double>();
-          debugWritten |= 1u << i;
-        }
-      }
-    }
+    if (debugPrepared && debugKind != uart_v2::Kind::Noise && !measObj[F("value")].isNull())
+      debugRecordMetric(meas_id, measObj[F("value")].as<double>());
 #endif
   }
 
