@@ -6,6 +6,8 @@
 
 namespace {
 
+constexpr uint8_t MESHTASTIC_UNICAST_HOP_LIMIT = 2;
+
 size_t pbPutVarint(uint8_t *out, size_t cap, size_t off, uint32_t value)
 {
 	do {
@@ -152,7 +154,7 @@ size_t meshtasticEncodeToRadioUnicast(uint32_t dest_node, uint32_t portnum, uint
 	if (dest_node == MESHTASTIC_BROADCAST_NODE) {
 		return 0;
 	}
-	return meshtasticEncodeToRadio(dest_node, portnum, packet_id, frame, frame_len, true, true, 3, 0, out, out_cap);
+	return meshtasticEncodeToRadio(dest_node, portnum, packet_id, frame, frame_len, true, true, MESHTASTIC_UNICAST_HOP_LIMIT, 0, out, out_cap);
 }
 
 size_t meshtasticEncodeWantConfig(uint32_t config_id, uint8_t *out, size_t out_cap)
