@@ -50,6 +50,8 @@ static String buildFirmwarePath() {
 	String path(F("/latest32c3_"));
 #elif defined(ALTRUIST_URBAN) && defined(CONFIG_IDF_TARGET_ESP32C6)
 	String path(F("/latest32c6urb_"));
+#elif defined(ALTRUIST_URBAN) && defined(CONFIG_IDF_TARGET_ESP32S31)
+	String path(F("/latest32s31urb_"));
 #else
 #error "Unsupported Altruist model or ESP target for OTA"
 #endif
