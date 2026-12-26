@@ -66,11 +66,12 @@ private:
     float abc_r_clean = 0.0f;
     uint32_t abc_r_target = 0; // occupied 48 h peak × headroom
     uint32_t abc_rise_hour = 0; // last unix hour a 2%/day rise was applied
+    uint32_t abc_seed_hour = 0; // unix hour R_clean was first seeded; 0 = unset
     float abc_r_session = 0.0f; // post-skip max R, only while 5-day ABC is not primed
     float voc_ppb_f = 0.0f;
     bool voc_ppb_smooth = false;
     bool abc_dirty = false;
-    bool abc_from_file = false; // ABC4–ABC8 hour ring loaded
+    bool abc_from_file = false; // ABC10 hour ring loaded
     uint8_t abc_boot_skip = 6; // ~30 min after boot: do not raise ABC yet
 
     void updateVocSpikeDetector(bool fresh_air);
@@ -82,6 +83,7 @@ private:
     uint32_t abcRingBestOccupied(uint32_t now_hour) const;
     uint32_t abcRingTypical(uint32_t now_hour) const;
     uint32_t abcRingTarget(uint32_t now_hour) const;
+    bool abcReadyToSeed(uint32_t now_hour) const;
     void abcRefreshClean();
     bool abcPrimed() const;
     uint16_t abcToPpb(float r_comp, float r_clean) const;
