@@ -320,29 +320,46 @@ class DiagnosticsProfiles(unittest.TestCase):
                 for event in events:
                     self.assertIn('"' + event + '"', output)
 
-    def test_voc_abc9_persists_rise_hour_and_current_fresh(self):
+    def test_voc_abc10_seed_delay_and_first_day_chase(self):
         source = (ROOT / "sensors/bmx680i2c_sensor.cpp").read_text()
         persist = source.split("void BME680Sensor::persistVocAbc()", 1)[1]
         persist = persist.split("abc_dirty = false;", 1)[0]
         self.assertIn("cur_fresh_u8", persist)
         self.assertIn("abc_rise_hour", persist)
+        self.assertIn("abc_seed_hour", persist)
         self.assertLess(persist.index("write(&cur_fresh_u8, 1)"), persist.index("abc_rise_hour, 4)"))
+        self.assertLess(persist.index("abc_rise_hour, 4)"), persist.index("abc_seed_hour, 4)"))
         load = source.split("void BME680Sensor::loadVocAbc()", 1)[1]
         load = load.split("void BME680Sensor::persistVocAbc()", 1)[0]
         self.assertIn("old file, start fresh", load)
         self.assertIn("abc_cur_fresh = (cur_fresh_u8 != 0)", load)
         self.assertIn("abc_rise_hour = rise_hour_u32", load)
+        self.assertIn("abc_seed_hour = seed_hour_u32", load)
         self.assertIn("abcRefreshClean();", load)
         self.assertLess(load.index("abc_rise_hour ="), load.index("abcRefreshClean();"))
+        self.assertLess(load.index("abc_seed_hour ="), load.index("abcRefreshClean();"))
         refresh = source.split("void BME680Sensor::abcRefreshClean()", 1)[1]
-        self.assertIn("abc_rise_hour > now_hour", refresh)
+        refresh = refresh.split("bool BME680Sensor::abcPrimed()", 1)[0]
+        self.assertIn("abcReadyToSeed", refresh)
+        self.assertIn("abc_seed_hour", refresh)
         self.assertIn("kAbcRisePerDay", refresh)
+        self.assertNotIn("abc_r_clean / kAbcRisePerDay", refresh)
+        ready = source.split("bool BME680Sensor::abcReadyToSeed", 1)[1]
+        ready = ready.split("void BME680Sensor::abcRefreshClean()", 1)[0]
+        self.assertIn("kAbcSeedMinHours", ready)
+        self.assertIn("kAbcSeedHourRise", ready)
+        live = source.split("void BME680Sensor::abcApplyLiveBaseline", 1)[1]
+        live = live.split("uint16_t BME680Sensor::abcToPpb", 1)[0]
+        self.assertNotIn("abc_r_clean = (float)r", live)
+        self.assertNotIn("0.004f * rf", source)
+        self.assertIn("0.1f * rf + 0.9f * gas_baseline_ohm", source)
         self.assertIn("kGasHeaterTemp = 350", source)
         self.assertIn("kGasHeaterMs = 200", source)
         self.assertIn("setGasHeater(kGasHeaterTemp, kGasHeaterMs)", source)
         self.assertIn("3967.f", source)
         self.assertIn("3176.f", source)
         self.assertIn("970.f", source)
+        self.assertIn("ABC10", source)
 
     def test_core_levels_are_compile_time_clamped(self):
         with subprocess.Popen(["cpp", "-dM", "-DCORE_DEBUG_LEVEL=5", "-DLOG_LOCAL_LEVEL=5",
