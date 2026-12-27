@@ -94,6 +94,9 @@ class DiagnosticsProfiles(unittest.TestCase):
                             self.assertNotRegex(output, r'\bSerial\.(?:print\w*|flush)\(')
                             if path.name == "airrohr-firmware.ino":
                                 self.assertIn("checkSystemWatchdogs();", output)
+                                # The software watchdog task is itself watched by the hardware task watchdog.
+                                self.assertIn("esp_task_wdt_add(NULL)", output)
+                                self.assertIn("esp_task_wdt_reset();", output)
                                 self.assertIn("saveCrashContext();", output)
                                 self.assertIn("metricsWorker,", output)
                                 self.assertNotIn("writeBootFile", output)
