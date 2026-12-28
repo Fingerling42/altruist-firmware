@@ -66,6 +66,7 @@
 
 // ESP32 system includes for reset reason
 #include <esp_system.h>
+#include <esp_task_wdt.h>
 #include <Preferences.h>
 #if defined(ESP32)
 // Run some lwIP operations on the TCPIP thread (ESP32-C6 asserts otherwise).
@@ -397,12 +398,17 @@ static void checkSystemWatchdogs() {
 	}
 }
 
-/** Runs above sensor/LED tasks so watchdog fires even when other workers block. */
+/** Runs above sensor/LED tasks so watchdog fires even when other workers block.
+ *  The hardware task watchdog (5 s, resets the chip) watches this task, so a stalled
+ *  or deleted software watchdog does not leave the device running unchecked. */
 void watchdogWorker(void *pvParameters) {
 	(void)pvParameters;
+	const bool hw_watched = esp_task_wdt_add(NULL) == ESP_OK;
+	if (!hw_watched) debug_outln_error(F("[Watchdog] task watchdog subscribe failed"));
 	for (;;) {
 		vTaskDelay(500 / portTICK_PERIOD_MS);
 		checkSystemWatchdogs();
+		if (hw_watched) esp_task_wdt_reset();
 	}
 }
 
