@@ -560,15 +560,30 @@ void RobonomicsHTTPAPI::_send(JsonDocument &data)
 	}
 
 	num_of_host = chooseRobonomicsServer(false);
+	bool only_global = false;
 	// Global fallback only when region is not RU — otherwise RU would silently use 1./2.
 	if (num_of_host == 255 && !isRuRegion(current_reg))
 	{
 		debug_outln_verbose(F("[Map] No regional server found, trying global..."));
 		num_of_host = chooseRobonomicsServer(true);
+		only_global = true;
 	}
 	if (num_of_host != 255)
 	{
 		postToMapHost(String(FPSTR(HOST_ROBONOMICS[num_of_host][0])));
+		// A failed POST waits a whole send interval otherwise; the other nodes of
+		// the same region get this reading now, first success wins.
+		const int n = sizeof(HOST_ROBONOMICS) / sizeof(HOST_ROBONOMICS[0]);
+		for (int i = 0; i < n && !any_ok && WiFi.status() == WL_CONNECTED; i++)
+		{
+			if (i == num_of_host)
+				continue;
+			if (!hostRegionMatches(only_global ? String(REGION_GLOBAL) : current_reg, HOST_ROBONOMICS[i][1]))
+				continue;
+			debug_outln_info(F("[Map] POST failed; next node: "), String(FPSTR(HOST_ROBONOMICS[i][0])));
+			num_of_host = i;
+			postToMapHost(String(FPSTR(HOST_ROBONOMICS[i][0])));
+		}
 		return;
 	}
 
