@@ -82,7 +82,7 @@ def main():
             )
             output += subprocess.check_output([adapter], text=True)
         i2s = str(Path(directory) / "i2s-probe")
-        drivers = ROOT / "sensors/drivers/i2s_noise"
+        drivers = ROOT / "sensors/drivers/noise_meter"
         subprocess.run(
             [
                 "g++",
@@ -110,15 +110,7 @@ def main():
                 "-I" + str(ROOT),
                 str(tests / "test_i2s_probe.cpp"),
                 str(ROOT / "sensors/i2s_noise_sensor.cpp"),
-                *[
-                    str(drivers / name)
-                    for name in (
-                        "i2s_noise.cpp",
-                        "soundsensor.cpp",
-                        "arduinoFFT.cpp",
-                        "measurement.cpp",
-                    )
-                ],
+                str(drivers / "noise_meter.cpp"),
                 "-o",
                 i2s,
             ],

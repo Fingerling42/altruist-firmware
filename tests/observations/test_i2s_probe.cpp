@@ -1,5 +1,5 @@
-// Execute the bundled acquisition/helper/FFT path. Only the ESP I2S API is fake.
-#include "sensors/drivers/i2s_noise/i2s_noise.h"
+// Execute the noise meter acquisition and level path. Only the ESP I2S API is fake.
+#include "sensors/drivers/noise_meter/noise_meter.h"
 #include "sensors/i2s_noise_sensor.h"
 #include <cmath>
 #include <cstdlib>
@@ -13,18 +13,17 @@ size_t readBytes = 8192;
   std::cerr << __LINE__ << ": " << #condition << '\n'; std::exit(1); \
 } } while (false)
 static void read(const char *expected, bool transfer, bool activity) {
-  auto prior = i2sDebugProbe();
-  uint8_t maximum = 0;
-  float mean = 0;
+  auto prior = noiseMeterProbe();
+  NoiseReading reading{-1.0f, -1.0f};
   fakeNow += 1000;
-  const bool measured = fetchSensorI2sSound(&maximum, &mean);
-  const auto &p = i2sDebugProbe();
+  const bool measured = noiseMeterRead(&reading);
+  const auto &p = noiseMeterProbe();
   CHECK(std::string(p.result) == expected);
   CHECK(p.attempts == prior.attempts + 1);
   CHECK(p.transfers == prior.transfers + unsigned(transfer));
   CHECK(p.activity == prior.activity + unsigned(activity));
-  if (activity) CHECK(measured && std::isfinite(mean));
-  if (!transfer || samplePattern == 0) CHECK(!measured && maximum == 0 && mean == 0);
+  if (activity) CHECK(measured && std::isfinite(reading.laeq) && std::fabs(reading.lafmax - reading.laeq) < 0.1f);  // a steady signal: Fast max equals Leq
+  if (!activity) CHECK(!measured && reading.laeq == -1.0f && reading.lafmax == -1.0f);
 }
 static void emit(I2SNoiseSensor &sensor) {
   Serial.output.clear();
@@ -77,7 +76,7 @@ int main() {
   installError = -1; read("init_failed", false, false); installError = 0;
   pinError = -2; read("init_failed", false, false); pinError = 0;
   startError = -3; read("read_failed", false, false); startError = 0;
-  CHECK(i2sDebugProbe().error == -3 && !i2sDebugProbe().hasSignal);
+  CHECK(noiseMeterProbe().error == -3 && !noiseMeterProbe().hasSignal);
   readError = -4; read("read_failed", false, false); readError = 0;
   readBytes = 0; read("short_read", false, false);
   readBytes = 100; read("short_read", false, false);
@@ -86,13 +85,15 @@ int main() {
   samplePattern = 1; read("no_activity", true, false);
   samplePattern = 3; read("no_activity", true, false);
   samplePattern = 2; read("activity", true, true);
-  startError = -7; read("read_failed", false, false); startError = 0;
-  CHECK(i2sDebugProbe().error == -7 && i2sDebugProbe().bytes == 0);
-  CHECK(!i2sDebugProbe().hasSignal && i2sDebugProbe().lastActivity < fakeNow);
+  // The channel stays enabled between readings; a failed read disables it, and the
+  // next reading re-enables it, where a start failure is reported.
   readError = -5; read("read_failed", false, false); readError = 0;
+  startError = -7; read("read_failed", false, false); startError = 0;
+  CHECK(noiseMeterProbe().error == -7 && noiseMeterProbe().bytes == 0);
+  CHECK(!noiseMeterProbe().hasSignal && noiseMeterProbe().lastActivity < fakeNow);
   read("activity", true, true);
-  CHECK(i2sDebugProbe().lastActivity == fakeNow);
+  CHECK(noiseMeterProbe().lastActivity == fakeNow);
   measureBlocks();
-  std::cerr << "PASS real I2S helper: install/pin/start/read errors, zero/short blocks, "
+  std::cerr << "PASS noise meter: install/pin/start/read errors, zero/short chunks, "
                "zero/constant/rail signals, full activity and recovery\n";
 }

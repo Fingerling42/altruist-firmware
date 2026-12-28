@@ -19,9 +19,8 @@ private:
     void _fetch(JsonDocument &data) override;
     bool readBlock(float &db_mean);
     bool is_SDS_running = false;
-    uint8_t last_value_DBMETER = 0;
     uint8_t last_value_DBMETER_max = 0;
-    uint32_t last_value_DBMETER_sum = 0;
+    double last_value_DBMETER_energy = 0.0;
     uint32_t last_value_DBMETER_count = 0;
     float last_value_DBMETER_mean = 0;
     unsigned long last_send_time = 0;
