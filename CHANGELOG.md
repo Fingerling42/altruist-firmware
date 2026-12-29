@@ -10,6 +10,7 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 - **VOC marked as beta** — Desk/Wall VOC titles are **VOC - Relative, not lab TVOC | BETA** (RU **VOC - Относительно, не лабораторно | БЕТА**). On the 6h graph the **max** / **макс** label sits beside the peak so the title stays one line. The device-page VOC card and the Wall slides checkbox have a **Beta** badge; the card also has a hint: relative to this room's usual air, not lab TVOC; the baseline settles over the first week and keeps improving in updates. Readings, `/data.json`, Map and Home Assistant values are unchanged.
 - **Insight LED gas vs dust** — CO₂ is purple (lilac → magenta-violet). Urban PM is brick red-brown (not traffic-light red). When the alert clears, dust goes to yellow (not orange) and gas to blue, then the strip goes dark. Alert RGB is ~6–16% of full (was ~8–55%), in the same dim range as Always on 10%. Always on CO₂/PM warning steps follow the same split. Green still means OK. Urban LEDs are unchanged.
+- **Urban noise: own ICS-43434 driver (#249)** — In a quiet room readings are no longer held at a ~38 dB floor.
 
 ### Features
 

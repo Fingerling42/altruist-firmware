@@ -695,7 +695,7 @@ static uint16_t deskDrawTitle(uint16_t x, uint16_t y, uint16_t max_x, const unsi
 		uint16_t n_avail = (title_max > nx) ? (uint16_t)(title_max - nx) : 0;
 		uint16_t nw = deskWidth(note, nen, nru, nas);
 		if (inline_suffix && inline_suffix[0] && (n_avail == 0 || nw > n_avail)) {
-			snprintf(note, sizeof(note), "- %s", inline_note);
+			snprintf(note, sizeof(note), "- %s", inline_suffix);
 			nw = deskWidth(note, nen, nru, nas);
 		}
 		if (n_avail > 0 && nw <= n_avail) {

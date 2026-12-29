@@ -602,7 +602,7 @@ const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 — чистый воздух, 100
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "Бета. Относительно обычного воздуха этой комнаты, не лабораторный TVOC. Первую неделю база ещё набирается, дальше уточняем в обновлениях.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "Бета. Относительно обычного воздуха этой комнаты, не лабораторный TVOC. Первую неделю база ещё набирается, улучшения последуют в следующих обновлениях.";
 const char INTL_RADIATION[] PROGMEM = "Радиация";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";
