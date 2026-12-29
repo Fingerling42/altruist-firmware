@@ -6,6 +6,7 @@ All notable changes to the Altruist Firmware project will be documented in this 
 
 ### Improvements
 
+- **VOC marked as beta** — Desk/Wall VOC pages are titled **VOC BETA** (RU **VOC БЕТА**). The hint under the VOC card on the device page says VOC is in beta, relative to the room's usual air (not lab TVOC), settles during the first week and keeps improving in updates. Readings, `/data.json`, Map and Home Assistant values are unchanged.
 - **Insight LED gas vs dust** — CO₂ is purple (lilac → magenta-violet). Urban PM is brick red-brown (not traffic-light red). When the alert clears, dust goes to yellow (not orange) and gas to blue, then the strip goes dark. Alert RGB is ~6–16% of full (was ~8–55%), in the same dim range as Always on 10%. Always on CO₂/PM warning steps follow the same split. Green still means OK. Urban LEDs are unchanged.
 
 ### Bug Fixes
