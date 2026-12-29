@@ -657,7 +657,7 @@
 #define INTL_DESK_TITLE_CO2 "CO2 CONCENTRATION"
 #endif
 #ifndef INTL_DESK_TITLE_VOC
-#define INTL_DESK_TITLE_VOC "VOC BETA"
+#define INTL_DESK_TITLE_VOC "VOC"
 #endif
 #ifndef INTL_DESK_TITLE_NOISE
 #define INTL_DESK_TITLE_NOISE "NOISE"
@@ -682,6 +682,9 @@
 #endif
 #ifndef INTL_DESK_VOC_NOTE
 #define INTL_DESK_VOC_NOTE "Relative, not lab TVOC"
+#endif
+#ifndef INTL_DESK_VOC_BETA
+#define INTL_DESK_VOC_BETA "BETA"
 #endif
 #ifndef INTL_DESK_VOC_WARMUP
 #define INTL_DESK_VOC_WARMUP "Warm up"
@@ -1347,7 +1350,7 @@
 #define INTL_VOC_PPB "VOC"
 #endif
 #ifndef INTL_VOC_PPB_HINT
-#define INTL_VOC_PPB_HINT "VOC is in beta. Relative to your room's usual air, not lab TVOC. Settles during the first week; we keep improving it in updates."
+#define INTL_VOC_PPB_HINT "Beta. Relative to this room's usual air, not lab TVOC. The baseline settles over the first week; we keep improving it in updates."
 #endif
 #ifndef INTL_DISP_VOC_LEVEL
 #define INTL_DISP_VOC_LEVEL "level"

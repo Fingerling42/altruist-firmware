@@ -105,6 +105,9 @@ void webserver_screen_page(String& page_content, ScreenSaveResult save_result, c
 		}
 		page_content += F("/><span>");
 		page_content += label;
+		if (bit == DESK_PAGE_VOC) {
+			page_content += F(" <span class='config-tag'>" INTL_BADGE_BETA "</span>");
+		}
 		page_content += F("</span></label>");
 	};
 	page_content += F("<p class='form-hint'>" INTL_DESK_PAGES "</p><div class='checkbox-grid'>");

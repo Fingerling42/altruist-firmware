@@ -318,7 +318,7 @@ const char INTL_RWS_OWNER[] PROGMEM = "Адрес владельца подпи�
 #define INTL_DESK_TITLE_CLIMATE_URBAN "КЛИМАТ URBAN"
 #define INTL_DESK_TITLE_CLIMATE_INSIGHT "КЛИМАТ INSIGHT"
 #define INTL_DESK_TITLE_CO2 "CO2"
-#define INTL_DESK_TITLE_VOC "VOC БЕТА"
+#define INTL_DESK_TITLE_VOC "VOC"
 #define INTL_DESK_TITLE_NOISE "ШУМ"
 #define INTL_DESK_TITLE_PRESSURE "ДАВЛЕНИЕ"
 #define INTL_DESK_FOOTER_AIR "ВОЗДУХ"
@@ -327,6 +327,7 @@ const char INTL_RWS_OWNER[] PROGMEM = "Адрес владельца подпи�
 #define INTL_DESK_FOOTER_VOC "VOC"
 #define INTL_DESK_VOC_UNIT "ppb"
 #define INTL_DESK_VOC_NOTE "Относительно, не лабораторно"
+#define INTL_DESK_VOC_BETA "БЕТА"
 #define INTL_DESK_VOC_WARMUP "Прогрев"
 #define INTL_DESK_FOOTER_NOISE "ШУМ"
 #define INTL_DESK_FOOTER_PRESSURE "ДАВЛЕНИЕ"
@@ -601,7 +602,7 @@ const char INTL_VOC_INDEX_HINT[] PROGMEM = "1 — чистый воздух, 100
 #define INTL_VOC_PPB INTL_VOC_PPB
 const char INTL_VOC_PPB[] PROGMEM = "VOC";
 #define INTL_VOC_PPB_HINT INTL_VOC_PPB_HINT
-const char INTL_VOC_PPB_HINT[] PROGMEM = "VOC в бета-версии. Относительно обычного воздуха вашей комнаты, не лабораторно. Подстраивается первую неделю, улучшаем в обновлениях.";
+const char INTL_VOC_PPB_HINT[] PROGMEM = "Бета. Относительно обычного воздуха этой комнаты, не лабораторный TVOC. Первую неделю база ещё набирается, улучшения последуют в следующих обновлениях.";
 const char INTL_RADIATION[] PROGMEM = "Радиация";
 const char INTL_CO2[] PROGMEM = "CO2";
 const char INTL_LEQ_A[] PROGMEM = "LAeq";

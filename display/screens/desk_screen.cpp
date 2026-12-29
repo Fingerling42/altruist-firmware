@@ -637,7 +637,8 @@ static uint16_t deskDrawTitle(uint16_t x, uint16_t y, uint16_t max_x, const unsi
                               const unsigned char *src_icon,
                               const char *leg_solid = nullptr, const char *leg_dot = nullptr,
                               const char *subtitle = nullptr, uint16_t right_reserve = 0,
-                              const char *inline_note = nullptr, uint8_t src_scale = 2) {
+                              const char *inline_note = nullptr, uint8_t src_scale = 2,
+                              const char *inline_suffix = nullptr) {
 	uint16_t cur = x;
 	if (icon && iw && ih) {
 		Paint_DrawImage(icon, cur, y, iw, ih);
@@ -681,18 +682,20 @@ static uint16_t deskDrawTitle(uint16_t x, uint16_t y, uint16_t max_x, const unsi
 	const uint16_t ty = (uint16_t)(y + (ih > th ? (ih - th) / 2 : 0));
 	deskDrawString(cur, ty, title, en, ru, ascii);
 	if (inline_note && inline_note[0]) {
-		char note[48];
-		snprintf(note, sizeof(note), "- %s", inline_note);
+		char note[80];
+		if (inline_suffix && inline_suffix[0]) {
+			snprintf(note, sizeof(note), "- %s | %s", inline_note, inline_suffix);
+		} else {
+			snprintf(note, sizeof(note), "- %s", inline_note);
+		}
 		sFONT *nen = &Font12;
 		const Font *nru = &font_12_cyrillic;
 		const Font *nas = &font_12_ascii;
 		uint16_t nx = (uint16_t)(cur + tw + 8);
 		uint16_t n_avail = (title_max > nx) ? (uint16_t)(title_max - nx) : 0;
 		uint16_t nw = deskWidth(note, nen, nru, nas);
-		if (n_avail > 0 && nw > n_avail) {
-			nen = &Font8;
-			nru = &font_8_cyrillic;
-			nas = &font_8_ascii;
+		if (inline_suffix && inline_suffix[0] && (n_avail == 0 || nw > n_avail)) {
+			snprintf(note, sizeof(note), "- %s", inline_suffix);
 			nw = deskWidth(note, nen, nru, nas);
 		}
 		if (n_avail > 0 && nw <= n_avail) {
@@ -2044,7 +2047,8 @@ static void deskFmtPeak(char *out, size_t n, float v, const char *unit) {
 	}
 }
 
-static void deskDrawHeroMax(uint16_t right, uint16_t y, const char *hero, const char *unit) {
+static void deskDrawHeroMax(uint16_t right, uint16_t y, const char *hero, const char *unit,
+                            bool max_beside = false) {
 	if (!hero || hero[0] == '\0') {
 		return;
 	}
@@ -2059,10 +2063,21 @@ static void deskDrawHeroMax(uint16_t right, uint16_t y, const char *hero, const 
 	if (right < block_w) {
 		return;
 	}
-	deskDrawString((uint16_t)(right - max_w), y, INTL_DESK_GRAPH_MAX, &Font12, &font_12_cyrillic,
-	               &font_12_ascii);
 	const uint16_t ny = (uint16_t)(y + Font12.Height + 6);
 	const uint16_t value_x = (uint16_t)(right - value_w);
+	if (max_beside) {
+		if (value_x > max_w + 6) {
+			uint16_t my = ny;
+			if (Font24.Height > Font12.Height) {
+				my = (uint16_t)(ny + (Font24.Height - Font12.Height) / 2);
+			}
+			deskDrawString((uint16_t)(value_x - max_w - 6), my, INTL_DESK_GRAPH_MAX, &Font12,
+			               &font_12_cyrillic, &font_12_ascii);
+		}
+	} else {
+		deskDrawString((uint16_t)(right - max_w), y, INTL_DESK_GRAPH_MAX, &Font12, &font_12_cyrillic,
+		               &font_12_ascii);
+	}
 	deskDrawString(value_x, ny, hero, &Font24, &font_24_cyrillic, &font_24_ascii);
 	if (unit && unit[0]) {
 		uint16_t uy = ny;
@@ -2797,7 +2812,8 @@ static void deskDrawGraphPage(const main_screen_values_t &values, uint8_t page_i
 		uint16_t icon_left =
 		    (x1 + 6 > kDeskSrcDraw) ? (uint16_t)(x1 + 6 - kDeskSrcDraw) : x0;
 		const uint16_t hero_right = (icon_left > 4) ? (uint16_t)(icon_left - 4) : x0;
-		deskDrawHeroMax(hero_right, (uint16_t)(title_y + 4), hero, unit);
+		deskDrawHeroMax(hero_right, (uint16_t)(title_y + 4), hero, unit,
+		                page_id == DESK_PAGE_VOC);
 	}
 	deskDrawHourLine(x0, y0, w, (uint16_t)(plot_bot > y0 ? plot_bot - y0 : 0), plot_s, ymin, ymax,
 	                 fill_hi, fill_lo, unit, true, overlay, overlay_is_max,
@@ -2893,10 +2909,16 @@ void drawDeskMainBody(const main_screen_values_t &values,
 			title_sub = deskGraphSubtitle(page_id, graph_i);
 		}
 	}
+	uint16_t title_reserve = is_graph ? 108u : 0u;
+	if (is_graph && page_id == DESK_PAGE_VOC) {
+		// Title is VOC - lab note | Beta. The max label sits beside the number.
+		title_reserve = 0;
+	}
 	uint16_t title_bot = deskDrawTitle(content_left + 6, title_y, content_right, icon, iw, ih,
 	                                  title, src_icon, title_leg_s, title_leg_d, title_sub,
-	                                  is_graph ? 108u : 0u,
-	                                  page_id == DESK_PAGE_VOC ? INTL_DESK_VOC_NOTE : nullptr);
+	                                  title_reserve,
+	                                  page_id == DESK_PAGE_VOC ? INTL_DESK_VOC_NOTE : nullptr, 2,
+	                                  page_id == DESK_PAGE_VOC ? INTL_DESK_VOC_BETA : nullptr);
 	if (is_graph) {
 		const uint16_t hero_bot =
 		    (uint16_t)(title_y + 4 + Font12.Height + 6 + Font24.Height);
