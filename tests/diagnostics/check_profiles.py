@@ -95,6 +95,8 @@ class DiagnosticsProfiles(unittest.TestCase):
                             if path.name == "airrohr-firmware.ino":
                                 self.assertIn("checkSystemWatchdogs();", output)
                                 # The software watchdog task is itself watched by the hardware task watchdog.
+                                self.assertIn("esp_task_wdt_reconfigure", output)
+                                self.assertIn(".timeout_ms = 60000", output)
                                 self.assertIn("esp_task_wdt_add(NULL)", output)
                                 self.assertIn("esp_task_wdt_reset();", output)
                                 self.assertIn("saveCrashContext();", output)

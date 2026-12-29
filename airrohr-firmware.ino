@@ -399,12 +399,20 @@ static void checkSystemWatchdogs() {
 }
 
 /** Runs above sensor/LED tasks so watchdog fires even when other workers block.
- *  The hardware task watchdog (5 s, resets the chip) watches this task, so a stalled
- *  or deleted software watchdog does not leave the device running unchecked. */
+ *  Arduino starts the hardware task watchdog at 5 s. Insight e-paper, Urban HTTP
+ *  and flash writes can exceed that, so the window is raised to 60 s before
+ *  WatchdogWorker subscribes. A stalled software watchdog still resets the chip. */
 void watchdogWorker(void *pvParameters) {
 	(void)pvParameters;
-	const bool hw_watched = esp_task_wdt_add(NULL) == ESP_OK;
-	if (!hw_watched) debug_outln_error(F("[Watchdog] task watchdog subscribe failed"));
+	const esp_task_wdt_config_t twdt = {
+		.timeout_ms = 60000,
+		.idle_core_mask = 0,
+		.trigger_panic = true,
+	};
+	const bool hw_timeout_ok = esp_task_wdt_reconfigure(&twdt) == ESP_OK;
+	if (!hw_timeout_ok) debug_outln_error(F("[Watchdog] task watchdog timeout reconfigure failed"));
+	const bool hw_watched = hw_timeout_ok && esp_task_wdt_add(NULL) == ESP_OK;
+	if (hw_timeout_ok && !hw_watched) debug_outln_error(F("[Watchdog] task watchdog subscribe failed"));
 	for (;;) {
 		vTaskDelay(500 / portTICK_PERIOD_MS);
 		checkSystemWatchdogs();
