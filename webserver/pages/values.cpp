@@ -90,6 +90,7 @@ void render_sensor_section(
 		}
 
 		if (type == "voc_ppb") {
+			intl_param += F(" <span class='config-tag'>" INTL_BADGE_BETA "</span>");
 			intl_param += F("<br><span class='reading-card__hint'>");
 			intl_param += INTL_VOC_PPB_HINT;
 			intl_param += F("</span>");

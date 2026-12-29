@@ -10,6 +10,8 @@ builds
 .DS_Store
 .pio-core
 .tools/
+__pycache__/
+*.py[cod]
 """
 
 
